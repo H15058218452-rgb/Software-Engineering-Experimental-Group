@@ -11,6 +11,7 @@ import com.example.shop.enums.PayChannel;
 import com.example.shop.enums.PayStatus;
 import com.example.shop.mapper.OrderMapper;
 import com.example.shop.mapper.PaymentMapper;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -40,10 +41,18 @@ public class PaymentService {
 
     private final PaymentMapper paymentMapper;
     private final OrderMapper orderMapper;
+    /** Mock 网关是否在查询支付结果时自动补单（无真实回调时驱动 15 → 18）。 */
+    private final boolean mockAutoSuccess;
+    /** 支付单创建后多少秒视为网关已收款，避免刚发起就被判成功。 */
+    private final long mockSettleSeconds;
 
-    public PaymentService(PaymentMapper paymentMapper, OrderMapper orderMapper) {
+    public PaymentService(PaymentMapper paymentMapper, OrderMapper orderMapper,
+                          @Value("${app.pay.mock-auto-success:true}") boolean mockAutoSuccess,
+                          @Value("${app.pay.mock-settle-seconds:1}") long mockSettleSeconds) {
         this.paymentMapper = paymentMapper;
         this.orderMapper = orderMapper;
+        this.mockAutoSuccess = mockAutoSuccess;
+        this.mockSettleSeconds = mockSettleSeconds;
     }
 
     /**
@@ -93,7 +102,15 @@ public class PaymentService {
         return toPayView(payment, order);
     }
 
-    /** 查询支付结果：前端收银台轮询，直接返回订单状态判断是否已支付成功。 */
+    /**
+     * 查询支付结果：前端收银台轮询，直接返回订单状态判断是否已支付成功。
+     *
+     * Mock 网关没有真实回调，若这里只读本地支付单，订单会永远停在 15，
+     * 前端轮询 60 秒后降级为「支付未完成」。因此补一层「主动查单」：
+     * 支付单仍为 PENDING 且创建已满 mockSettleSeconds，视为网关收款成功，
+     * 走与 /api/pay/callback 相同的 CAS 路径落库，与真实回调互斥且可重复调用。
+     */
+    @Transactional
     public PaymentDtos.PayQueryView queryPay(String orderNo, Long customerId) {
         Order order = orderMapper.selectByOrderNo(orderNo);
         if (order == null) {
@@ -105,6 +122,13 @@ public class PaymentService {
         Payment payment = paymentMapper.selectLatestByOrderNo(orderNo);
         if (payment == null) {
             throw new BizException(ErrorCode.PAY_NOT_FOUND);
+        }
+        if (mockAutoSuccess
+                && PayStatus.PENDING.getCode().equals(payment.getStatus())
+                && payment.getCreatedAt() != null
+                && payment.getCreatedAt().plusSeconds(mockSettleSeconds).isBefore(LocalDateTime.now())
+                && settleAsSuccess(payment)) {
+            order = orderMapper.selectByOrderNo(orderNo);
         }
         int orderStatus = order.getStatus() == null ? 0 : order.getStatus();
         return new PaymentDtos.PayQueryView(
@@ -199,6 +223,22 @@ public class PaymentService {
     }
 
     // ============ 私有辅助 ============
+
+    /**
+     * 把支付单置为成功并推进订单 15 → 18（Mock 查单补单与真实回调共用同一 CAS 语义）。
+     * 返回 false：状态已被其它路径抢先处理（真实回调、超时关闭），调用方无需再处理。
+     */
+    private boolean settleAsSuccess(Payment payment) {
+        String tradeNo = "MOCK" + System.currentTimeMillis();
+        if (paymentMapper.casSuccess(payment.getPaymentNo(), tradeNo) != 1) {
+            return false;
+        }
+        if (orderMapper.markPaid(payment.getOrderNo()) != 1) {
+            paymentMapper.revertSuccess(payment.getPaymentNo(), "订单已关闭，支付未生效");
+            return false;
+        }
+        return true;
+    }
 
     /** PAY + yyyyMMddHHmmss + 3 位随机，唯一键兜底防撞。 */
     private String nextPaymentNo() {
