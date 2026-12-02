@@ -17,8 +17,10 @@ public interface OrderDtos {
     record ItemView(String productId, String name, String price, Integer quantity, String subtotal) {
     }
 
+    /** 订单视图：expireAt 为待支付倒计时截止时间（C 阶段新增），已支付后为 null 也不用清空。 */
     record OrderView(String orderNo, Integer status, String statusText, String finalResult,
-                     String totalAmount, Integer itemCount, String createdAt, List<ItemView> items) {
+                     String totalAmount, Integer itemCount, String createdAt, String expireAt,
+                     String paidAt, List<ItemView> items) {
     }
 
     record OrderPage(List<OrderView> list, Long total, Integer page, Integer size) {
@@ -37,5 +39,27 @@ public interface OrderDtos {
 
     /** 40921 的 data 载荷：当前状态与本次动作要求的前置状态。 */
     record StatusConflict(Integer currentStatus, Integer expectedStatus) {
+    }
+
+    /** 发货入参（C2-2）：物流单号与快递公司均为必填，缺任一返回 40972。 */
+    record ShipRequest(String logisticsNo, String carrier) {
+    }
+
+    /** 发货/改单号返回：单号与承运商一并回给前端，便于即时展示。 */
+    record ShipView(String orderNo, String logisticsNo, String carrier,
+                    String status, String statusText) {
+    }
+
+    /** 物流轨迹节点（契约字段名：time / desc）。 */
+    record LogisticsTrace(String time, String desc) {
+    }
+
+    /**
+     * 物流信息（C2-2），字段与《接口契约-挑战需求C》一致：
+     * { orderNo, logisticsNo, carrier, status, statusText, traces: [{time, desc}] }
+     * status 枚举：SHIPPED 已发货 / IN_TRANSIT 运输中 / SIGNED 已签收。
+     */
+    record LogisticsView(String orderNo, String logisticsNo, String carrier,
+                         String status, String statusText, List<LogisticsTrace> traces) {
     }
 }

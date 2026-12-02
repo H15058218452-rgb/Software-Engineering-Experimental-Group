@@ -1,0 +1,121 @@
+{
+    "clientName": "Thunder Client",
+    "collectionName": "迭代4-挑战C回归测试",
+    "collectionId": "062421bf-bbe1-448b-9133-bd218150f245",
+    "dateExported": "2026-12-01T11:37:40.593Z",
+    "version": "1.4",
+    "folders": [],
+    "requests": [
+        {
+            "_id": "8f48337b-f52f-4be2-8cad-befb74c10851",
+            "colId": "062421bf-bbe1-448b-9133-bd218150f245",
+            "containerId": "",
+            "name": "支付回调",
+            "url": "http://localhost:8080/api/pay/callback",
+            "method": "POST",
+            "sortNum": 10000,
+            "created": "2026-12-01T11:37:05.109Z",
+            "modified": "2026-12-01T11:37:05.109Z",
+            "headers": [],
+            "body": {
+                "type": "json",
+                "raw": [
+                    "{",
+                    "  \"paymentNo\": \"PAY20261201190301429\",",
+                    "  \"channel\": \"ALIPAY\",",
+                    "  \"amount\": \"79.90\",",
+                    "  \"tradeNo\": \"ALI2026xxxx\",",
+                    "  \"paidAt\": \"2026-11-23T10:32:11+08:00\"",
+                    "}"
+                ],
+                "form": []
+            }
+        },
+        {
+            "_id": "47f5ef6e-2b54-4baa-9a38-da2520519156",
+            "colId": "062421bf-bbe1-448b-9133-bd218150f245",
+            "containerId": "",
+            "name": "C1-发起支付",
+            "url": "http://localhost:8080/api/order/20261201-0002/pay",
+            "method": "POST",
+            "sortNum": 20000,
+            "created": "2026-12-01T11:37:12.383Z",
+            "modified": "2026-12-01T11:37:12.383Z",
+            "headers": [
+                {
+                    "name": "Authorization",
+                    "value": "Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIiwicm9sZSI6ImJ1eWVyIiwiaWF0IjoxNzk2MTIyMDA3LCJleHAiOjE3OTYyMDg0MDd9.alP99vFm53w-oZY_FK1oaqL2YTvzRVPYBYpGBeIhe7M"
+                }
+            ],
+            "body": {
+                "type": "json",
+                "raw": [
+                    "{",
+                    "  \"channel\": \"ALIPAY\"",
+                    "}"
+                ],
+                "form": []
+            }
+        },
+        {
+            "_id": "b95d15a3-41f7-4c17-9a9d-e4a467f8e2a5",
+            "colId": "062421bf-bbe1-448b-9133-bd218150f245",
+            "containerId": "",
+            "name": "C1-创建订单",
+            "url": "http://localhost:8080/api/order",
+            "method": "POST",
+            "sortNum": 30000,
+            "created": "2026-12-01T11:37:21.029Z",
+            "modified": "2026-12-01T11:37:21.029Z",
+            "headers": [
+                {
+                    "name": "Authorization",
+                    "value": "Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIiwicm9sZSI6ImJ1eWVyIiwiaWF0IjoxNzk2MTIyMDA3LCJleHAiOjE3OTYyMDg0MDd9.alP99vFm53w-oZY_FK1oaqL2YTvzRVPYBYpGBeIhe7M"
+                }
+            ],
+            "body": {
+                "type": "json",
+                "raw": [
+                    "{",
+                    "  \"addressId\": \"刚才拿到的 addressId\",",
+                    "  \"items\": [",
+                    "    { \"productId\": \"1\", \"quantity\": 1 }",
+                    "  ]",
+                    "}"
+                ],
+                "form": []
+            }
+        },
+        {
+            "_id": "154618fc-5ce2-485b-9832-d9abe898d1f2",
+            "colId": "062421bf-bbe1-448b-9133-bd218150f245",
+            "containerId": "",
+            "name": "C2-新增地址",
+            "url": "http://localhost:8080/api/address",
+            "method": "POST",
+            "sortNum": 40000,
+            "created": "2026-12-01T11:37:25.907Z",
+            "modified": "2026-12-01T11:37:25.907Z",
+            "headers": [
+                {
+                    "name": "Authorization",
+                    "value": "Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIiwicm9sZSI6ImJ1eWVyIiwiaWF0IjoxNzk2MTIyMDA3LCJleHAiOjE3OTYyMDg0MDd9.alP99vFm53w-oZY_FK1oaqL2YTvzRVPYBYpGBeIhe7M"
+                }
+            ],
+            "body": {
+                "type": "json",
+                "raw": [
+                    "{",
+                    "  \"receiver\": \"测试收货人\",",
+                    "  \"phone\": \"13800138000\",",
+                    "  \"region\": \"浙江省杭州市西湖区\",",
+                    "  \"detail\": \"文一西路 100 号\",",
+                    "  \"isDefault\": true",
+                    "}"
+                ],
+                "form": []
+            }
+        }
+    ],
+    "ref": "U0i7O4SSGSr3GwbfsAnJ7NMfO7GK8X3c5hN9VWkhzpwFp2zOtsK26-WVljT1bV7Gx_bP-4L0CbkmXI3xrS5K3A"
+}
