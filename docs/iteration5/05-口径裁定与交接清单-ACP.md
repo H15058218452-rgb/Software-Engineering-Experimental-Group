@@ -11,7 +11,6 @@
 | --- | --- | --- |
 | 接入协议约定（公共头/错误码映射/幂等/金额/SKU/边界） | `docs/iteration5/01-接入协议约定-ACP.md` | 全组 |
 | Feed 与 Checkout 接口约定（含字段、示例、自测清单） | `docs/iteration5/02-接口约定-Feed与Checkout.md` | 我自己 + 胡芷源 |
-| Cart 章节（协议原文字段整理） | `docs/iteration5/03-接口约定-Cart-给李炫苇.md`（单独交付，不入库） | 李炫苇 |
 | 用户故事与验收标准（23 个验收点） | `docs/iteration5/04-用户故事与验收标准-ACP.md` | 全组 + 评审 |
 | 本文件：口径裁定与交接 | `docs/iteration5/05-口径裁定与交接清单-ACP.md` | 全组 |
 
@@ -39,7 +38,7 @@
 
 ### 3.1 李炫苇（Cart 4 端点 + chat）
 
-- 读：`03-接口约定-Cart-给李炫苇.md`（可整份转发）。
+- 读：平台协议 §Cart 原文，4 个端点字段照原文实现。
 - 必须提前确认的 3 件事：`cart_item.id` = SKU 编码；取消用 `POST /carts/{id}/cancel`；金额字段名 `unit_amount/amount`。
 - 我提供给他的依赖：阶段 1 上线的 feed（提供 `sku_no`）+ 公共错误对象定义；联调期他会先要 seed 数据（`P-1001`）。
 - 他给我带来的依赖：`GET /carts/{id}` 要能读到 Web 加购的数据，`cart` 表由他建，我要加 `sku_no` 外键语义说明。
