@@ -221,6 +221,74 @@ CREATE TABLE IF NOT EXISTS logistics (
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '订单物流信息';
 
 -- -----------------------------------------------------
+-- 8.1 商品 SKU sku（迭代 5 / ACP 阶段2）
+--    无变体编码 P-{productId}，有变体 P-{productId}-{规格码}；
+--    存量商品默认 SKU 由 migration-j.sql 幂等补建
+-- -----------------------------------------------------
+CREATE TABLE IF NOT EXISTS sku (
+    id         BIGINT        NOT NULL AUTO_INCREMENT,
+    product_id BIGINT        NOT NULL COMMENT '所属商品ID',
+    sku_no     VARCHAR(64)   NOT NULL COMMENT 'SKU编码：P-{productId} 或 P-{productId}-{规格码}',
+    spec_json  VARCHAR(1000) NULL COMMENT '规格JSON，无变体为 NULL',
+    price      DECIMAL(10, 2) NOT NULL COMMENT '价格（元）',
+    stock      INT           NOT NULL DEFAULT 0 COMMENT '库存，阶段3起为库存真源',
+    status     TINYINT       NOT NULL DEFAULT 0 COMMENT '0在售 1冻结 3已下架',
+    created_at DATETIME(3)   NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    updated_at DATETIME(3)   NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_sku_no (sku_no),
+    KEY idx_sku_product (product_id, status)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '商品 SKU 表';
+
+-- -----------------------------------------------------
+-- 8.2 ACP 购物车 acp_cart / acp_cart_item（迭代 5 / ACP 阶段2）
+--    与 Web 旧 cart 表隔离，避免破坏 /api/buyer/cart；
+--    TTL 7 天，取消用 status=canceled
+-- -----------------------------------------------------
+CREATE TABLE IF NOT EXISTS acp_cart (
+    id          VARCHAR(40) NOT NULL COMMENT '购物车ID，cart_ 开头',
+    status      VARCHAR(16) NOT NULL DEFAULT 'active' COMMENT 'active / canceled',
+    currency    CHAR(3)     NOT NULL DEFAULT 'CNY',
+    buyer_id    VARCHAR(64) NULL COMMENT '智能体传入的买家标识',
+    buyer_name  VARCHAR(64) NULL COMMENT '买家名称',
+    expires_at  DATETIME(3) NOT NULL COMMENT '过期时间：创建 + 7 天',
+    created_at  DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    updated_at  DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+    PRIMARY KEY (id),
+    KEY idx_acp_cart_expires (expires_at)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = 'ACP 购物车头表';
+
+CREATE TABLE IF NOT EXISTS acp_cart_item (
+    id         BIGINT      NOT NULL AUTO_INCREMENT,
+    cart_id    VARCHAR(40) NOT NULL COMMENT '所属 ACP 购物车ID',
+    sku_no     VARCHAR(64) NOT NULL COMMENT 'SKU编码',
+    quantity   INT         NOT NULL COMMENT '数量，>=1',
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_acp_cart_item (cart_id, sku_no),
+    KEY idx_acp_cart_item_cart (cart_id)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = 'ACP 购物车行表';
+
+-- -----------------------------------------------------
+-- 8.3 ACP 写接口幂等键 idempotency_keys（迭代 5 / ACP 阶段4）
+--    TTL 24 小时；唯一键 (scope, idem_key)
+-- -----------------------------------------------------
+CREATE TABLE IF NOT EXISTS idempotency_keys (
+    id            BIGINT       NOT NULL AUTO_INCREMENT,
+    idem_key      VARCHAR(255) NOT NULL COMMENT 'Idempotency-Key 原值',
+    scope         VARCHAR(120) NOT NULL COMMENT '端点标识，如 POST /carts',
+    request_hash  CHAR(64)     NOT NULL COMMENT '请求体 SHA-256',
+    status_code   INT          NULL COMMENT '首次响应状态码，NULL=处理中',
+    response_body MEDIUMTEXT   NULL COMMENT '首次响应 JSON 快照',
+    created_at    DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    expires_at    DATETIME(3)  NOT NULL COMMENT '过期时间：创建 + 24 小时',
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_idem_scope_key (scope, idem_key),
+    KEY idx_idem_expires (expires_at)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = 'ACP 幂等键与响应快照';
+
+-- -----------------------------------------------------
 -- 9. 种子数据：默认卖家账号
 --    用户名 seller，密码 seller123456（BCrypt 哈希，与 application.yml 默认配置一致）
 --    INSERT IGNORE 保证幂等；应用启动时也会自动补建该账号
