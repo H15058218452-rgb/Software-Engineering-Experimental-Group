@@ -46,7 +46,15 @@
               </template>
             </el-table-column>
 
-            <el-table-column prop="orderNo" label="订单号" width="170" />
+            <el-table-column label="订单号" width="220">
+              <template #default="{ row }">
+                <span>{{ row.orderNo }}</span>
+                <!-- 迭代5 A3-7：智能体（ACP complete）生成的订单打标；后端未给来源字段时不显示 -->
+                <el-tag v-if="isAgentOrder(row)" size="small" type="warning" effect="plain" class="agent-tag">
+                  Agent 生成
+                </el-tag>
+              </template>
+            </el-table-column>
 
             <el-table-column label="下单时间" width="180">
               <template #default="{ row }">
@@ -150,6 +158,7 @@ import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { getMyOrderList, cancelOrder, receiveOrder } from '@/api/buyer'
 import { formatMoney, formatTime } from '@/utils/format'
+import { isAgentOrder } from '@/utils/acp'
 import {
   ORDER_STATUS_TEXT,
   isCustomerCancellable,
@@ -317,6 +326,9 @@ onMounted(() => {
 
 .goods-summary { color: #333; }
 .amount { color: #e60012; font-weight: 500; }
+
+/* 迭代5：Agent 生成标记，跟在订单号后面 */
+.agent-tag { margin-left: 6px; }
 
 /* 操作列：按钮纵向排列，避免挤压 */
 .op-cell { display: flex; flex-direction: column; align-items: center; gap: 2px; }

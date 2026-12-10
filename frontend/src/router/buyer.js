@@ -1,5 +1,12 @@
 export default [
   { path: '/', redirect: '/buyer/goods' },
+  // 迭代5 A3-7：ACP complete 返回的 permalink_url 形如 https://<host>/orders/ORD-xxx，
+  // 用这条路由接住，落到买家订单详情（详情页再引导去支付），避免直接外链 404。
+  // 目标路由自带 requiresBuyerAuth，未登录会先跳登录并带回跳地址。
+  {
+    path: '/orders/:orderNo',
+    redirect: to => `/buyer/orders/${encodeURIComponent(String(to.params.orderNo || ''))}`
+  },
   {
     path: '/buyer/goods',
     name: 'buyer-goods-list',

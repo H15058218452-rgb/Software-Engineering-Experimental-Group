@@ -25,6 +25,8 @@
             <el-tag :type="orderStatusTagType(order.status)" effect="dark" size="large">
               {{ order.statusText || ORDER_STATUS_TEXT[order.status] || '-' }}
             </el-tag>
+            <!-- 迭代5 A3-7：智能体生成的订单，后端给出 source 后才显示 -->
+            <el-tag v-if="isAgentOrder(order)" type="warning" effect="plain">Agent 生成</el-tag>
             <div class="status-text">
               <p class="status-title">{{ statusHint.title }}</p>
               <p class="status-sub">{{ statusHint.sub }}</p>
@@ -166,6 +168,15 @@
             <div v-if="order.cancelReason" class="info-row">
               <span>取消原因</span><span>{{ order.cancelReason }}</span>
             </div>
+            <!-- 迭代5 A3-7：ACP complete 返回的 permalink，点击回到本页（/orders/:orderNo 已接住） -->
+            <div v-if="permalinkPath(order)" class="info-row">
+              <span>智能体链接</span>
+              <span>
+                <el-link type="primary" :href="permalinkPath(order)" target="_blank" rel="noopener">
+                  {{ permalinkPath(order) }}
+                </el-link>
+              </span>
+            </div>
             <div v-if="order.refundAmount" class="info-row">
               <span>退款信息</span>
               <span class="refund-text">
@@ -267,6 +278,7 @@ import {
   afterSaleStatusTextForBuyer,
   isAfterSaleOngoing
 } from '@/constants/afterSaleStatus'
+import { isAgentOrder, permalinkPath } from '@/utils/acp'
 import BuyerHeader from '@/components/BuyerHeader.vue'
 
 const route = useRoute()
