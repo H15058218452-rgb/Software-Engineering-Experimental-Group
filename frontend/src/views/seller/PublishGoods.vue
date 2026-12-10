@@ -10,16 +10,115 @@
         <input v-model.trim="form.name" placeholder="请输入商品名称" />
       </div>
 
+      <!-- 商品款式：同一商品有不同颜色/尺寸时，一个款式填一行 -->
       <div class="row">
-        <label>价格(元)</label>
-        <input v-model="form.price" type="number" min="0" step="0.01" placeholder="请输入价格，如 99.99" />
+        <label>商品款式</label>
+        <div class="spec-mode">
+          <button
+            type="button"
+            class="mode-btn"
+            :class="{ active: !form.multiSpec }"
+            @click="setSpecMode(false)"
+          >单一款式</button>
+          <button
+            type="button"
+            class="mode-btn"
+            :class="{ active: form.multiSpec }"
+            @click="setSpecMode(true)"
+          >多种款式</button>
+        </div>
+        <div class="tip">
+          {{ form.multiSpec
+            ? '同一件商品有不同颜色、尺寸，价格或库存不一样时选这个，下面每个款式单独填价格和库存。'
+            : '整件商品只有一种，价格和库存直接填在下面。' }}
+        </div>
       </div>
 
-      <div class="row">
-        <label>库存数量</label>
-        <!-- 编辑时库存不可在此修改：后端 update 接口不收库存，库存走列表页的「修改」 -->
-        <input v-model.number="form.stock" type="number" min="1" placeholder="请输入库存数量，至少为 1" :disabled="isEdit" />
-        <div class="tip" v-if="isEdit">库存不在此处修改，请回商品列表点库存列的「修改」调整</div>
+      <!-- 单一款式：价格、库存直接填 -->
+      <template v-if="!form.multiSpec">
+        <div class="row">
+          <label>价格(元)</label>
+          <input
+            v-model="form.price"
+            type="number" min="0" step="0.01"
+            placeholder="请输入价格，如 99.99"
+          />
+        </div>
+
+        <div class="row">
+          <label>库存数量</label>
+          <!-- 编辑时库存不可在此修改：后端 update 接口不收库存，库存走列表页的「修改」 -->
+          <input
+            v-model.number="form.stock"
+            type="number" min="1"
+            placeholder="请输入库存数量，至少为 1"
+            :disabled="isEdit"
+          />
+          <div class="tip" v-if="isEdit">库存不在这里改，请回商品列表点库存后面的「修改」。</div>
+        </div>
+      </template>
+
+      <!-- 多种款式：价格、库存由下面各款式算出来，不再让人填 -->
+      <div class="row" v-if="form.multiSpec">
+        <label>价格和库存</label>
+        <div class="summary">
+          <span>共 <b>{{ form.skus.length }}</b> 个款式</span>
+          <span>最低价 <b>{{ skuSummary.price === '' ? '未填' : `¥${skuSummary.price}` }}</b></span>
+          <span>总库存 <b>{{ skuSummary.stock }}</b></span>
+        </div>
+        <div class="tip">这三个数是按下面每个款式自动算的，要改价格或库存，请改下面每一行。</div>
+      </div>
+
+      <!-- 款式清单：每行是一个可单独下单的款式 -->
+      <div class="row" v-if="form.multiSpec">
+        <label>款式清单（一行一个款式）</label>
+        <div class="sku-table-wrap">
+          <table class="sku-table">
+            <thead>
+              <tr>
+                <th style="width:32%">款式</th>
+                <th style="width:13%">代号</th>
+                <th style="width:15%">价格(元)</th>
+                <th style="width:12%">库存</th>
+                <th style="width:20%">商品编号</th>
+                <th style="width:8%"></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="(s, i) in form.skus" :key="i">
+                <td>
+                  <input v-model.trim="s.specInput" placeholder="如 颜色=黑" />
+                </td>
+                <td>
+                  <input
+                    v-model.trim="s.code"
+                    placeholder="如 BK"
+                    maxlength="8"
+                    @input="s.code = String(s.code || '').toUpperCase()"
+                  />
+                </td>
+                <td>
+                  <input v-model="s.price" type="number" min="0" step="0.01" placeholder="89.00" />
+                </td>
+                <td>
+                  <input v-model.number="s.stock" type="number" min="0" placeholder="0" />
+                </td>
+                <td class="sku-no">{{ skuNoPreview(s) }}</td>
+                <td class="row-ops">
+                  <a class="op" @click="duplicateSkuRow(i)">复制</a>
+                  <a class="op danger" v-if="form.skus.length > 1" @click="removeSkuRow(i)">删</a>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="sku-foot">
+          <div class="tip">
+            款式写法：<b>颜色=黑；容量=500ml</b>（不同项用分号隔开）。代号是自己定的短标记，用来区分款式，
+            比如黑色填 <b>BK</b>、白色填 <b>WH</b>，只能用大写字母或数字。
+          </div>
+          <el-button size="small" class="add-btn" @click="addSkuRow">+ 再加一个款式</el-button>
+        </div>
       </div>
 
       <!-- ⚠️ 替换为级联选择器 -->
@@ -52,7 +151,7 @@
 
       <!-- 富文本编辑器 -->
       <div class="row">
-        <label>商品描述（富媒体）</label>
+        <label>商品描述（可以加粗、插图片）</label>
         <div style="border: 1px solid #dcdfe6; border-radius: 4px; z-index: 100;">
           <Toolbar :editor="editorRef" :defaultConfig="toolbarConfig" mode="default" style="border-bottom: 1px solid #dcdfe6;" />
           <Editor 
@@ -66,7 +165,7 @@
       </div>
 
       <div class="row">
-        <button type="submit" :disabled="loading">
+        <button type="submit" class="submit-btn" :disabled="loading">
           {{ loading ? '提交中...' : (isEdit ? '保存修改' : '立即发布') }}
         </button>
       </div>
@@ -76,7 +175,7 @@
 </template>
 
 <script setup>
-import { reactive, ref, computed, onMounted, shallowRef, onBeforeUnmount } from 'vue'
+import { reactive, ref, computed, watchEffect, onMounted, shallowRef, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { publishProduct, updateGoods, getGoodsDetail, uploadImage, getCategoryTree } from '@/api/seller'
 // ⚠️ 引入 WangEditor 组件和样式
@@ -99,7 +198,88 @@ const cascaderProps = {
   emitPath: false // 关键：只返回选中的二级 ID，不返回层级数组
 }
 
-const form = reactive({ name: '', price: '', stock: 1, categoryId: '', images: [], description: '' })
+// skus：一行 = 一条独立 SKU（规格键值 + 规格码 + 价格 + 库存）
+const newSkuRow = () => ({ specInput: '', code: '', price: '', stock: 0 })
+
+const form = reactive({
+  name: '',
+  price: '',
+  stock: 1,
+  categoryId: '',
+  images: [],
+  description: '',
+  multiSpec: false,
+  skus: [newSkuRow()]
+})
+
+/* ---------------- 规格明细：解析、编码、汇总 ---------------- */
+
+// 「颜色=黑;容量=500ml」→ { 颜色: '黑', 容量: '500ml' }
+const parseSpec = (text) => {
+  const spec = {}
+  String(text || '')
+    .split(/[;；,，]/)
+    .map((seg) => seg.trim())
+    .filter(Boolean)
+    .forEach((seg) => {
+      const idx = seg.search(/[=:：]/)
+      if (idx <= 0) return
+      const key = seg.slice(0, idx).trim()
+      const val = seg.slice(idx + 1).trim()
+      if (key && val) spec[key] = val
+    })
+  return spec
+}
+
+const specKeyCount = (row) => Object.keys(parseSpec(row.specInput)).length
+
+// SKU 编码预览：P-{productId}-{代号}；发布时商品还没 id，只提示保存后生成
+const skuNoPreview = (row) => {
+  const code = String(row.code || '').trim().toUpperCase()
+  if (isEdit.value && route.params.id) return `P-${route.params.id}-${code || '待填代号'}`
+  return code ? `保存后生成（…-${code}）` : '保存后自动生成'
+}
+
+// 切换「单一款式 / 多种款式」：切回单一款式时清掉汇总来的价格，避免留下不属于它的数字
+const setSpecMode = (v) => {
+  if (form.multiSpec === v) return
+  form.multiSpec = v
+  if (!v) form.price = ''
+}
+
+// 多规格时，商品级价格/库存由明细汇总，避免两套数字打架
+const skuSummary = computed(() => {
+  const rows = form.skus || []
+  const prices = rows
+    .map((r) => Number(r.price))
+    .filter((n) => Number.isFinite(n) && n > 0)
+  const stock = rows.reduce((sum, r) => sum + (Number(r.stock) || 0), 0)
+  return {
+    price: prices.length ? Math.min(...prices) : '',
+    stock
+  }
+})
+
+watchEffect(() => {
+  if (!form.multiSpec) return
+  const s = skuSummary.value
+  form.price = s.price === '' ? '' : String(s.price)
+  form.stock = s.stock
+})
+
+const addSkuRow = () => { form.skus.push(newSkuRow()) }
+
+const removeSkuRow = (index) => {
+  if (form.skus.length <= 1) return
+  form.skus.splice(index, 1)
+}
+
+const duplicateSkuRow = (index) => {
+  const src = form.skus[index]
+  form.skus.splice(index + 1, 0, { ...src, code: '' })
+}
+
+/* ---------------- 富文本 ---------------- */
 
 // 初始化富文本编辑器
 const editorRef = shallowRef()
@@ -155,13 +335,54 @@ const onFile = async (e) => {
 
 const removeImage = (index) => { form.images.splice(index, 1) }
 
+/* ---------------- 校验与提交 ---------------- */
+
+const PRICE_RE = /^\d+(\.\d{1,2})?$/
+
+// 款式清单逐行校验，返回错误文案或空串
+const validateSkus = () => {
+  if (!form.multiSpec) return ''
+
+  const seen = new Set()
+  for (let i = 0; i < form.skus.length; i++) {
+    const row = form.skus[i]
+    const at = `第 ${i + 1} 行款式`
+
+    if (!specKeyCount(row)) return `${at}：请填写款式，例如 颜色=黑`
+
+    const code = String(row.code || '').trim().toUpperCase()
+    if (!code) return `${at}：请填代号，例如黑色填 BK`
+    if (!/^[A-Z0-9]+$/.test(code)) return `${at}：代号只能用大写字母或数字，例如 BK`
+    if (seen.has(code)) return `${at}：代号 ${code} 和上面的款式重复了，每个款式要不一样`
+    seen.add(code)
+
+    const priceStr = String(row.price ?? '')
+    if (!priceStr) return `${at}：请填写这个款式的价格`
+    if (!PRICE_RE.test(priceStr) || Number(priceStr) <= 0) return `${at}：价格要大于 0，最多两位小数`
+
+    const stock = Number(row.stock)
+    if (!Number.isInteger(stock) || stock < 0) return `${at}：库存要填 0 或正整数`
+  }
+  return ''
+}
+
 const onSubmit = async () => {
-  if (!form.name || !form.price) { flash('请完整填写名称和价格', true); return }
+  if (!form.name) { flash('请填写商品名称', true); return }
+
+  // 多规格：先逐行校验，错误定位到具体行，避免只报一句「价格未填」
+  const skuError = validateSkus()
+  if (skuError) { flash(skuError, true); return }
+
+  if (!form.price) { flash(form.multiSpec ? '请在下面每个款式里填写价格' : '请填写价格', true); return }
   const priceStr = String(form.price)
-  if (!/^\d+(\.\d{1,2})?$/.test(priceStr) || Number(priceStr) <= 0) {
+  if (!PRICE_RE.test(priceStr) || Number(priceStr) <= 0) {
     flash('价格必须大于0，且最多两位小数', true); return
   }
-  if (!isEdit.value && (!form.stock || form.stock < 1)) { flash('库存必须大于等于1', true); return }
+  // 单规格时才在此校验库存；多规格由各行库存汇总，库存允许为 0（归零自动下架）
+  if (!form.multiSpec && !isEdit.value && (!form.stock || form.stock < 1)) {
+    flash('库存必须大于等于1', true); return
+  }
+
   if (!form.categoryId) { flash('请选择商品类别', true); return }
   if (form.images.length === 0) { flash('请至少上传一张商品图片', true); return }
   
@@ -169,12 +390,27 @@ const onSubmit = async () => {
     flash('请填写商品描述', true); return
   }
 
+  // 组装 skus：后端按 code 拼 sku_no（P-{productId}-{code}），编辑时把已有 skuNo 回传
+  const skus = form.multiSpec
+    ? form.skus.map((row) => {
+        const item = {
+          code: String(row.code || '').trim().toUpperCase(),
+          specJson: parseSpec(row.specInput),
+          price: Number(row.price),
+          stock: Number(row.stock)
+        }
+        if (isEdit.value && route.params.id) item.skuNo = skuNoPreview(row)
+        return item
+      })
+    : []
+
   loading.value = true
   try {
+    const payload = { ...form, skus }
     if (isEdit.value) {
-      await updateGoods(route.params.id, form)
+      await updateGoods(route.params.id, payload)
     } else {
-      await publishProduct(form)
+      await publishProduct(payload)
     }
     flash(isEdit.value ? '保存成功' : '发布成功')
     setTimeout(() => router.push('/seller/goods'), 600)
@@ -205,6 +441,17 @@ onMounted(async () => {
       form.images = Array.isArray(d.images) && d.images.length > 0
         ? [...d.images]
         : (d.image ? [d.image] : [])
+
+      // 已有变体：回填规格明细；specJson 是中文键名对象，转回「键=值;键=值」
+      if (Array.isArray(d.skus) && d.skus.length > 0) {
+        form.multiSpec = true
+        form.skus = d.skus.map((s) => {
+          const spec = s.specJson || {}
+          const specInput = Object.keys(spec).map((k) => `${k}=${spec[k]}`).join(';')
+          const code = String(s.skuNo || '').split('-').slice(2).join('-')
+          return { specInput, code: code.toUpperCase(), price: s.price ?? '', stock: s.stock ?? 0 }
+        })
+      }
     } else {
       flash('商品详情加载失败', true)
     }
@@ -215,12 +462,13 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.wrap { background: #fff; padding: 24px; max-width: 640px; border-radius: 8px; }
+.wrap { background: #fff; padding: 24px; max-width: 760px; border-radius: 8px; }
 .header-bar { margin-bottom: 16px; }
 .row { margin-bottom: 16px; }
 label { display: block; margin-bottom: 6px; color: #666; font-size: 14px; }
 input { width: 100%; padding: 8px 10px; border: 1px solid #dcdfe6; box-sizing: border-box; font-size: 14px; border-radius: 4px; }
 input:focus { outline: none; border-color: #c7000b; }
+input:disabled { background: #f5f7fa; color: #909399; cursor: not-allowed; }
 .tip { font-size: 12px; color: #999; margin-top: 5px; }
 .preview-list { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
 .preview-item { position: relative; width: 100px; height: 100px; border: 1px solid #eee; border-radius: 4px; overflow: hidden; }
@@ -228,8 +476,36 @@ input:focus { outline: none; border-color: #c7000b; }
 .delete-btn { position: absolute; top: 2px; right: 2px; width: 20px; height: 20px; background: rgba(0, 0, 0, 0.6); color: white; border-radius: 50%; text-align: center; line-height: 18px; cursor: pointer; font-size: 14px; }
 .delete-btn:hover { background: red; }
 .main-tag { position: absolute; bottom: 0; left: 0; width: 100%; background: rgba(199, 0, 11, 0.8); color: white; font-size: 12px; text-align: center; padding: 2px 0; }
-button { background: #c7000b; color: #fff; border: none; padding: 10px 28px; font-size: 15px; cursor: pointer; border-radius: 4px; width: 100%; }
-button:disabled { opacity: .6; cursor: not-allowed; }
+.submit-btn { background: #c7000b; color: #fff; border: none; padding: 10px 28px; font-size: 15px; cursor: pointer; border-radius: 4px; width: 100%; }
+.submit-btn:disabled { opacity: .6; cursor: not-allowed; }
 .msg { color: #67c23a; margin-top: 10px; text-align: center; }
 .msg.err { color: #c7000b; }
+
+/* 商品款式 */
+.spec-mode { display: inline-flex; border: 1px solid #dcdfe6; border-radius: 4px; overflow: hidden; }
+.mode-btn {
+  border: none; background: #fff; color: #606266; cursor: pointer;
+  padding: 7px 18px; font-size: 14px; width: auto; border-radius: 0;
+}
+.mode-btn + .mode-btn { border-left: 1px solid #dcdfe6; }
+.mode-btn.active { background: #c7000b; color: #fff; }
+.summary {
+  display: flex; flex-wrap: wrap; gap: 18px;
+  background: #fafafa; border: 1px solid #ebeef5; border-radius: 4px;
+  padding: 10px 12px; font-size: 13px; color: #606266;
+}
+.summary b { color: #303133; }
+.sku-table-wrap { border: 1px solid #ebeef5; border-radius: 4px; overflow-x: auto; }
+.sku-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.sku-table th { background: #fafafa; color: #606266; font-weight: 500; text-align: left; padding: 8px 6px; border-bottom: 1px solid #ebeef5; white-space: nowrap; }
+.sku-table td { padding: 6px; border-bottom: 1px solid #f5f7fa; vertical-align: middle; }
+.sku-table tr:last-child td { border-bottom: none; }
+.sku-table input { padding: 6px 8px; font-size: 13px; }
+.sku-no { color: #909399; font-family: Consolas, Monaco, monospace; font-size: 12px; white-space: nowrap; }
+.row-ops { white-space: nowrap; text-align: center; }
+.op { color: #c7000b; cursor: pointer; margin-right: 6px; font-size: 12px; }
+.op:hover { text-decoration: underline; }
+.op.danger { color: #909399; margin-right: 0; }
+.sku-foot { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-top: 8px; }
+.sku-foot .tip { max-width: 70%; line-height: 1.5; }
 </style>

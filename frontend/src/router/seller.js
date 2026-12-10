@@ -29,6 +29,16 @@ const sellerRoutes = [
       // 👇 挑战需求 B：历史管理独立页面（不再和商品管理放在一起）
       { path: 'history',     name: 'SellerHistory',      component: () => import('@/views/seller/HistoryList.vue'),   meta: { title: '历史管理' } }
     ]
+  },
+
+  // 👇 迭代 5（ACP）：内部接口自测页。不在卖家菜单里，只能手输 /dev/console 打开。
+  //    开发时访问 http://localhost:5173/dev/console （用法与删除步骤见该文件顶部注释）
+  //    迭代结束删除这一条 + views/dev/Console.vue 即可，不影响其他路由。
+  {
+    path: '/dev/console',
+    name: 'DevConsole',
+    component: () => import('@/views/dev/Console.vue'),
+    meta: { title: '接口自测（内部）' }
   }
 ]
 

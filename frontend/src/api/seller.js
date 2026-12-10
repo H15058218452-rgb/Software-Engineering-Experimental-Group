@@ -38,6 +38,11 @@ export async function getProductList(params) {
 }
 
 // 4. 发布商品
+//  迭代 5（ACP 阶段 1）：商品需按规格变体拆成独立 SKU，feed 里每个变体是一条记录。
+//  skus 元素结构（对应接入协议 §4.2 的 sku 表）：
+//    { skuNo?: 'P-1002-BK', specJson: { 颜色: '黑', 容量: '500ml' }, price: 89, stock: 10 }
+//  发布时商品 id 尚未生成，skuNo 由后端按 P-{productId}-{规格码} 规则补全；编辑时前端回传已有 skuNo。
+//  无变体商品不传 skus，由后端按 P-{productId} 生成一条默认 SKU。
 export async function publishProduct(data) {
   const imageArr = data.images || (data.image ? [data.image] : []);
 
@@ -46,9 +51,13 @@ export async function publishProduct(data) {
     description: data.description?.trim() || null,
     price: Number(data.price),
     stock: Number(data.stock),
-    categoryId: data.categoryId, 
-    images: imageArr, 
+    categoryId: data.categoryId,
+    images: imageArr,
     requestId: genRequestId()
+  }
+  // 只有启用多规格时才带 skus，避免后端误判为「有变体商品」
+  if (Array.isArray(data.skus) && data.skus.length > 0) {
+    payload.skus = data.skus
   }
   const result = await request.post('/product/publish', payload)
   return success(normalizeProduct(result), '发布成功')
@@ -223,6 +232,7 @@ export async function getGoodsDetail(productId) {
 
 // 14. 编辑商品：POST /product/update
 //     后端 UpdateRequest 只收 名称/类别/描述/价格/图集，库存不在这里改（走 stock-adjust）
+//     迭代 5 起若启用多规格，skus 一并提交，由后端按 skuNo 做增改
 export async function updateGoods(productId, data) {
   const imageArr = data.images || (data.image ? [data.image] : [])
 
@@ -234,6 +244,9 @@ export async function updateGoods(productId, data) {
     categoryId: data.categoryId,
     images: imageArr,
     requestId: genRequestId()
+  }
+  if (Array.isArray(data.skus) && data.skus.length > 0) {
+    payload.skus = data.skus
   }
   const result = await request.post('/product/update', payload)
   return success(normalizeProduct(result), '保存成功')
