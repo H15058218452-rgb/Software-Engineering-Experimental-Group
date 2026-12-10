@@ -2,6 +2,9 @@ server:
   port: 8080
 
 spring:
+  config:
+    # 本机私有配置（数据库密码/大模型 key 等），文件不存在时忽略，不会影响他人启动
+    import: optional:classpath:application-local.yml
   datasource:
     url: jdbc:mysql://localhost:3306/shop?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true&createDatabaseIfNotExist=true
     username: root
@@ -11,7 +14,7 @@ spring:
     init:
       # 启动时依次执行：建表脚本 + 迭代 2/3 迁移脚本（均幂等，可重复执行）
       mode: always
-      schema-locations: classpath:schema.sql,classpath:migration-a.sql,classpath:migration-b.sql,classpath:migration-c.sql,classpath:migration-d.sql,classpath:migration-e.sql,classpath:migration-f.sql,classpath:migration-g.sql,classpath:migration-h.sql,classpath:migration-i.sql
+      schema-locations: classpath:schema.sql,classpath:migration-a.sql,classpath:migration-b.sql,classpath:migration-c.sql,classpath:migration-d.sql,classpath:migration-e.sql,classpath:migration-f.sql,classpath:migration-g.sql,classpath:migration-h.sql,classpath:migration-i.sql,classpath:migration-j.sql
   servlet:
     multipart:
       # 商品图库单张限制 5MB 由业务代码校验；富文本正文内嵌视频不做格式/大小限制，
@@ -32,6 +35,23 @@ app:
   default-seller:
     username: seller
     password: seller123456
+
+# 大模型接入（阶段4 · 22782）：默认本地 Ollama，零成本；切换 DeepSeek 只改环境变量
+#   本地 Ollama：LLM_BASE_URL=http://localhost:11434/v1  LLM_MODEL=qwen2.5:1.5b
+#   DeepSeek  ：LLM_BASE_URL=https://api.deepseek.com/v1  LLM_MODEL=deepseek-chat  LLM_API_KEY=sk-xxx
+llm:
+  base-url: ${LLM_BASE_URL:http://localhost:11434/v1}
+  model: ${LLM_MODEL:qwen2.5:1.5b}
+  api-key: ${LLM_API_KEY:ollama}
+  timeout-seconds: ${LLM_TIMEOUT:90}
+
+# ACP 接入（阶段2 · 22778/22779）：Cart 4 端点鉴权与协议版本
+#   部署时用环境变量覆盖：ACP_API_KEY=平台登记的真实 key，ACP_PUBLIC_BASE_URL=公网 HTTPS 地址
+acp:
+  api-key: ${ACP_API_KEY:sk-acp-group6-demo}
+  api-version: ${ACP_API_VERSION:2026-11-19}
+  public-base-url: ${ACP_PUBLIC_BASE_URL:http://localhost:8080}
+  cart-ttl-days: 7
 
 springdoc:
   swagger-ui:
