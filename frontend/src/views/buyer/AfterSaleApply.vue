@@ -48,7 +48,7 @@
             :closable="false"
             show-icon
             class="tip-alert"
-            :title="`该商品已有一条进行中的售后单（${afterSaleStatusText(ongoing.status, ongoing.statusText)}），请等待商家处理完成后再申请`"
+            :title="ongoingAlertTitle"
           />
           <el-alert
             v-else-if="historyCount >= AFTER_SALE_MAX_TIMES"
@@ -141,14 +141,15 @@ import { ref, reactive, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Plus } from '@element-plus/icons-vue'
-import { getOrderDetail, createAfterSale, uploadAfterSaleImage } from '@/api/buyer'
+import { getOrderDetail, getOrderAfterSaleList, createAfterSale, uploadAfterSaleImage } from '@/api/buyer'
 import { formatMoney } from '@/utils/format'
 import {
+  AFTER_SALE_STATUS,
   AFTER_SALE_IMAGE_RULE,
   AFTER_SALE_TITLE_MAX,
   AFTER_SALE_DESC_MAX,
   AFTER_SALE_MAX_TIMES,
-  afterSaleStatusText,
+  afterSaleStatusTextForBuyer,
   isAfterSaleOngoing
 } from '@/constants/afterSaleStatus'
 import { canApplyAfterSale } from '@/constants/orderStatus'
@@ -189,14 +190,30 @@ const item = computed(() => {
   return items.find(i => String(i.productId) === productId) || null
 })
 
-// 该商品的售后历史
+// 该商品在本订单的售后历史
+// 注意：订单详情接口不返回 afterSales，必须走「我的售后」列表按订单号拉取，
+// 否则 ongoing / historyCount 恒为空，页面既不提示「已有进行中」也不拦 3 次上限
+const orderAfterSales = ref([])
 const productAfterSales = computed(() =>
-  (order.value?.afterSales || []).filter(a => String(a.productId) === productId)
+  orderAfterSales.value.filter(a => String(a.productId) === productId)
 )
 
 // 进行中的售后单（PENDING / WAIT_RETURN）
 const ongoing = computed(() => productAfterSales.value.find(a => isAfterSaleOngoing(a.status)) || null)
 const historyCount = computed(() => productAfterSales.value.length)
+
+/**
+ * 已有进行中售后时的提示。
+ * WAIT_RETURN 已轮到买家寄回商品，不能再说「等待商家处理」。
+ */
+const ongoingAlertTitle = computed(() => {
+  const as = ongoing.value
+  if (!as) return ''
+  if (as.status === AFTER_SALE_STATUS.WAIT_RETURN) {
+    return `该商品有售后单正在等买家寄回（${as.afterSaleNo}），请先寄回商品并由商家确认收货，退款完成后才能再次申请`
+  }
+  return `该商品已有一条进行中的售后单（${afterSaleStatusTextForBuyer(as.status, as.statusText)}），请等待商家处理完成后再申请`
+})
 
 /* ---------------- 上传 ---------------- */
 
@@ -249,6 +266,13 @@ async function loadOrder() {
       return
     }
     order.value = await getOrderDetail(orderNo)
+
+    // 售后历史：用于「已有进行中」提示、按钮禁用与 3 次上限判断
+    try {
+      orderAfterSales.value = await getOrderAfterSaleList(orderNo)
+    } catch (e) {
+      orderAfterSales.value = []
+    }
 
     // 状态不满足 40 / 50 时不允许发起售后（C.3-01 / 40962）
     if (!canApplyAfterSale(order.value?.status)) {

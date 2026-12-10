@@ -42,6 +42,25 @@ export function afterSaleStatusText(status, statusText) {
   return statusText || AFTER_SALE_STATUS_TEXT[status] || '-'
 }
 
+/**
+ * 买家视角状态文案。
+ *
+ * 后端 statusText 是商家视角：WAIT_RETURN 叫「待收货」，意思是商家在等收货；
+ * 买家看到这三个字会误以为是自己等着收货，实际要做的是把商品寄回去。
+ * 买家页面统一改称「待寄回」，其余状态与接口文案保持一致。
+ */
+export const BUYER_AFTER_SALE_STATUS_TEXT = {
+  ...AFTER_SALE_STATUS_TEXT,
+  [AFTER_SALE_STATUS.WAIT_RETURN]: '待寄回'
+}
+
+export function afterSaleStatusTextForBuyer(status, statusText) {
+  if (status === AFTER_SALE_STATUS.WAIT_RETURN) {
+    return BUYER_AFTER_SALE_STATUS_TEXT[AFTER_SALE_STATUS.WAIT_RETURN]
+  }
+  return afterSaleStatusText(status, statusText)
+}
+
 export function isAfterSaleOngoing(status) {
   return AFTER_SALE_ONGOING_STATUS.includes(status)
 }

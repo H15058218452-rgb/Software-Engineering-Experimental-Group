@@ -23,7 +23,7 @@
         <section class="card status-card">
           <div class="status-left">
             <el-tag :type="afterSaleStatusTagType(detail.status)" effect="dark" size="large">
-              {{ afterSaleStatusText(detail.status, detail.statusText) }}
+              {{ afterSaleStatusTextForBuyer(detail.status, detail.statusText) }}
             </el-tag>
             <div class="status-text">
               <p class="status-title">{{ statusHint.title }}</p>
@@ -95,7 +95,7 @@
             </div>
             <div class="info-row">
               <span>当前状态</span>
-              <span>{{ afterSaleStatusText(detail.status, detail.statusText) }}</span>
+              <span>{{ afterSaleStatusTextForBuyer(detail.status, detail.statusText) }}</span>
             </div>
             <div class="info-row">
               <span>退款金额</span>
@@ -159,7 +159,7 @@ import { formatMoney, formatTime } from '@/utils/format'
 import {
   AFTER_SALE_STATUS,
   AFTER_SALE_TYPE_TEXT,
-  afterSaleStatusText,
+  afterSaleStatusTextForBuyer,
   afterSaleStatusTagType,
   isAfterSaleCancellable
 } from '@/constants/afterSaleStatus'

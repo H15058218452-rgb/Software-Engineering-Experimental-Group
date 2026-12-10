@@ -344,6 +344,34 @@ export function getAfterSaleDetail(afterSaleNo) {
   return request.get(`/after-sale/${encodeURIComponent(afterSaleNo)}`)
 }
 
+/**
+ * 拉取某个订单关联的全部售后单。
+ *
+ * 背景：GET /api/order/{orderNo} 的返回体里没有 afterSales 字段（后端 OrderView 不含售后），
+ * 前端若直接用 order.afterSales 判断「是否已有进行中的售后」，会永远判定为「没有」，
+ * 导致订单详情一直显示「申请售后」、申请页的拦截提示与 3 次上限全部失效。
+ * 所以这里改用「我的售后」列表接口按订单号过滤：逐页拉取直到取完或到上限。
+ */
+export async function getOrderAfterSaleList(orderNo, { size = 100, maxPages = 10 } = {}) {
+  const target = String(orderNo)
+  const all = []
+  for (let page = 1; page <= maxPages; page += 1) {
+    let res
+    try {
+      res = await getMyAfterSaleList({ page, size })
+    } catch (e) {
+      // 售后列表拉取失败不阻断订单详情，但要让调用方知道判定不完整
+      if (page === 1) throw e
+      break
+    }
+    const list = res?.list || []
+    all.push(...list)
+    const total = Number(res?.total || 0)
+    if (list.length < size || all.length >= total) break
+  }
+  return all.filter(a => String(a.orderNo) === target)
+}
+
 // 客户撤销售后：仅「待处理」可撤销（40966），撤销后不可恢复
 export function cancelAfterSale(afterSaleNo) {
   return request.post(`/after-sale/${encodeURIComponent(afterSaleNo)}/cancel`)
