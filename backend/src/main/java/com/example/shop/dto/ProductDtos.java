@@ -1,5 +1,6 @@
 package com.example.shop.dto;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Min;
@@ -9,6 +10,7 @@ import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 
 public interface ProductDtos {
 
@@ -25,7 +27,8 @@ public interface ProductDtos {
             @Digits(integer = 8, fraction = 2, message = "价格最多8位整数2位小数") BigDecimal price,
             @Min(value = 1, message = "发布时库存至少为1") Integer stock,
             List<String> images,
-            String requestId) {
+            String requestId,
+            @Size(max = 50, message = "SKU 最多 50 条") List<SkuInput> skus) {
     }
 
     /** 编辑商品（可改名称/描述/图集/价格/类别，库存走库存接口单独调整）。 */
@@ -38,7 +41,28 @@ public interface ProductDtos {
             @DecimalMin(value = "0.01", message = "价格必须大于0")
             @Digits(integer = 8, fraction = 2, message = "价格最多8位整数2位小数") BigDecimal price,
             List<String> images,
-            String requestId) {
+            String requestId,
+            @Size(max = 50, message = "SKU 最多 50 条") List<SkuInput> skus) {
+    }
+
+    /**
+     * 卖家提交的 SKU 行（与前端 PublishGoods.vue 对齐）：
+     * code 为规格码（如 BK），specJson 为规格键值（如 {"颜色":"黑"}）。
+     * publish 时后端按 P-{productId}-{code} 生成 skuNo；update 时回传 skuNo 可保留原编码。
+     */
+    record SkuInput(
+            String code,
+            String skuNo,
+            @JsonAlias("spec")
+            @Size(max = 10, message = "规格项最多 10 个") Map<String, String> specJson,
+            @DecimalMin(value = "0.01", message = "SKU 价格必须大于0")
+            @Digits(integer = 8, fraction = 2, message = "SKU 价格最多8位整数2位小数") BigDecimal price,
+            @Min(value = 0, message = "SKU 库存不能为负") Integer stock) {
+    }
+
+    /** SKU 详情：specJson 已从 spec_json 解析为对象；price 为元字符串，与商品价格字段保持一致。 */
+    record SkuView(String skuNo, Map<String, String> specJson, String price, Integer stock,
+                   Integer status, String statusText) {
     }
 
     record ProductActionRequest(@NotNull(message = "商品ID不能为空") Long productId, String requestId) {
@@ -48,14 +72,19 @@ public interface ProductDtos {
     record RestockRequest(
             @NotNull(message = "商品ID不能为空") Long productId,
             @NotNull(message = "补货数量不能为空") @Min(value = 1, message = "补货数量至少为1") Integer quantity,
-            String requestId) {
+            String requestId,
+            String skuNo) {
     }
 
-    /** 手动调整库存：delta 可正可负，调整后不得为负；减到 0 自动下架。 */
+    /**
+     * 手动调整库存：delta 可正可负，调整后不得为负；减到 0 自动下架。
+     * 多规格商品必须传 skuNo；单规格不传时按默认 SKU 处理。
+     */
     record StockAdjustRequest(
             @NotNull(message = "商品ID不能为空") Long productId,
             @NotNull(message = "调整数量不能为空") Integer delta,
-            String requestId) {
+            String requestId,
+            String skuNo) {
     }
 
     record StartTradeRequest(@NotNull(message = "商品ID不能为空") Long productId, String requestId) {
@@ -83,7 +112,8 @@ public interface ProductDtos {
     record ProductView(String id, String name, String description, String imageUrl, String price,
                        Integer status, String statusText, String createTime, String offShelfTime,
                        Boolean canSubmitIntent,
-                       String categoryId, String categoryName, Integer stock, List<String> images) {
+                       String categoryId, String categoryName, Integer stock, List<String> images,
+                       List<SkuView> skus) {
     }
 
     /** 列表项（不含富文本正文，避免列表接口返回大字段）。 */
@@ -100,6 +130,7 @@ public interface ProductDtos {
                              Boolean canOffShelf, Boolean canConfirmTrade,
                              IntentView currentIntent, Integer intentCount,
                              String categoryId, String categoryName, Integer stock,
-                             List<String> images, Boolean canRestock, Boolean canEdit) {
+                             List<String> images, Boolean canRestock, Boolean canEdit,
+                             List<SkuView> skus) {
     }
 }

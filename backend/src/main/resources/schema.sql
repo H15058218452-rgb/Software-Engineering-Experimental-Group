@@ -163,13 +163,14 @@ CREATE TABLE IF NOT EXISTS acp_cart (
     id          VARCHAR(40) NOT NULL COMMENT '购物车ID，cart_ 开头',
     status      VARCHAR(16) NOT NULL DEFAULT 'active' COMMENT 'active / canceled',
     currency    CHAR(3)     NOT NULL DEFAULT 'CNY',
-    buyer_id    VARCHAR(64) NULL COMMENT '智能体传入的买家标识',
+    buyer_id    VARCHAR(64) NULL COMMENT '买家标识：Web 同步时为 buyerId，ACP 建车时为智能体传入值',
     buyer_name  VARCHAR(64) NULL COMMENT '买家名称',
     expires_at  DATETIME(3) NOT NULL COMMENT '过期时间：创建 + 7 天',
     created_at  DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
     updated_at  DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
     PRIMARY KEY (id),
-    KEY idx_acp_cart_expires (expires_at)
+    KEY idx_acp_cart_expires (expires_at),
+    KEY idx_acp_cart_buyer (buyer_id, status, expires_at)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = 'ACP 购物车头表';
 
 CREATE TABLE IF NOT EXISTS acp_cart_item (
