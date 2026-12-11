@@ -10,10 +10,12 @@ import com.example.shop.dto.ProductDtos;
 import com.example.shop.entity.Category;
 import com.example.shop.entity.Intent;
 import com.example.shop.entity.Product;
+import com.example.shop.entity.Sku;
 import com.example.shop.enums.IntentStatus;
 import com.example.shop.enums.ProductStatus;
 import com.example.shop.mapper.IntentMapper;
 import com.example.shop.mapper.ProductMapper;
+import com.example.shop.mapper.SkuMapper;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Service;
@@ -34,13 +36,15 @@ public class ProductQueryService {
 
     private final ProductMapper productMapper;
     private final IntentMapper intentMapper;
+    private final SkuMapper skuMapper;
     private final CategoryService categoryService;
     private final ObjectMapper objectMapper;
 
-    public ProductQueryService(ProductMapper productMapper, IntentMapper intentMapper,
+    public ProductQueryService(ProductMapper productMapper, IntentMapper intentMapper, SkuMapper skuMapper,
                                CategoryService categoryService, ObjectMapper objectMapper) {
         this.productMapper = productMapper;
         this.intentMapper = intentMapper;
+        this.skuMapper = skuMapper;
         this.categoryService = categoryService;
         this.objectMapper = objectMapper;
     }
@@ -80,7 +84,8 @@ public class ProductQueryService {
     }
 
     public ProductDtos.ProductView getBuyerProduct(Long id) {
-        return toProductView(requireProduct(id));
+        Product p = requireProduct(id);
+        return toProductView(p, listSkuViews(p.getId(), true));
     }
 
     public ProductDtos.SellerProductView getSellerProduct(Long id) {
@@ -145,10 +150,15 @@ public class ProductQueryService {
                 stock,
                 readImages(p.getImagesJson()),
                 offShelf && stock > 0,
-                !trading);
+                !trading,
+                listSkuViews(p.getId(), false));
     }
 
     public ProductDtos.ProductView toProductView(Product p) {
+        return toProductView(p, List.of());
+    }
+
+    public ProductDtos.ProductView toProductView(Product p, List<ProductDtos.SkuView> skus) {
         int s = p.getStatus();
         int stock = p.getStock() == null ? 0 : p.getStock();
         return new ProductDtos.ProductView(
@@ -159,7 +169,58 @@ public class ProductQueryService {
                 p.getCategoryId() == null ? null : String.valueOf(p.getCategoryId()),
                 categoryService.nameOf(p.getCategoryId()),
                 stock,
-                readImages(p.getImagesJson()));
+                readImages(p.getImagesJson()),
+                skus);
+    }
+
+    /**
+     * 商品详情用：onlyOnSale=true（买家）只返回在售 SKU；
+     * false（卖家编辑页）返回在售 + 冻结，隐藏已软删除（status=3）的款式，避免回传后误复活。
+     */
+    public List<ProductDtos.SkuView> listSkuViews(Long productId, boolean onlyOnSale) {
+        LambdaQueryWrapper<Sku> q = new LambdaQueryWrapper<Sku>()
+                .eq(Sku::getProductId, productId)
+                .orderByAsc(Sku::getId);
+        if (onlyOnSale) {
+            q.eq(Sku::getStatus, 0);
+        } else {
+            q.ne(Sku::getStatus, 3);
+        }
+        return skuMapper.selectList(q).stream().map(this::toSkuView).toList();
+    }
+
+    private ProductDtos.SkuView toSkuView(Sku sku) {
+        return new ProductDtos.SkuView(
+                sku.getSkuNo(),
+                readSpec(sku.getSpecJson()),
+                sku.getPrice() == null ? null : sku.getPrice().toPlainString(),
+                sku.getStock(),
+                sku.getStatus(),
+                skuStatusText(sku.getStatus()));
+    }
+
+    private Map<String, String> readSpec(String specJson) {
+        if (specJson == null || specJson.isBlank()) {
+            return null;
+        }
+        try {
+            return objectMapper.readValue(specJson, new TypeReference<Map<String, String>>() {
+            });
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private String skuStatusText(Integer status) {
+        if (status == null) {
+            return null;
+        }
+        return switch (status) {
+            case 0 -> "在售";
+            case 1 -> "冻结";
+            case 3 -> "已下架";
+            default -> "未知";
+        };
     }
 
     // ============ 私有辅助 ============
