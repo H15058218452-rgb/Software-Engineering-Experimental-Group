@@ -1,5 +1,6 @@
 package com.example.shop.dto;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Min;
@@ -45,19 +46,22 @@ public interface ProductDtos {
     }
 
     /**
-     * 卖家提交的 SKU 行：spec 为规格键值（如 {"颜色":"黑"}），默认 SKU 可为空。
-     * publish 时 skuNo 由后端生成；update 时回传详情里的 skuNo 可保留原编码。
+     * 卖家提交的 SKU 行（与前端 PublishGoods.vue 对齐）：
+     * code 为规格码（如 BK），specJson 为规格键值（如 {"颜色":"黑"}）。
+     * publish 时后端按 P-{productId}-{code} 生成 skuNo；update 时回传 skuNo 可保留原编码。
      */
     record SkuInput(
+            String code,
             String skuNo,
-            @Size(max = 10, message = "规格项最多 10 个") Map<String, String> spec,
+            @JsonAlias("spec")
+            @Size(max = 10, message = "规格项最多 10 个") Map<String, String> specJson,
             @DecimalMin(value = "0.01", message = "SKU 价格必须大于0")
             @Digits(integer = 8, fraction = 2, message = "SKU 价格最多8位整数2位小数") BigDecimal price,
             @Min(value = 0, message = "SKU 库存不能为负") Integer stock) {
     }
 
-    /** SKU 详情：spec 已从 spec_json 解析为对象；price 为元字符串，与商品价格字段保持一致。 */
-    record SkuView(String skuNo, Map<String, String> spec, String price, Integer stock,
+    /** SKU 详情：specJson 已从 spec_json 解析为对象；price 为元字符串，与商品价格字段保持一致。 */
+    record SkuView(String skuNo, Map<String, String> specJson, String price, Integer stock,
                    Integer status, String statusText) {
     }
 

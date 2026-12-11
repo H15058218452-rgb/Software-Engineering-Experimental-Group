@@ -389,6 +389,24 @@ public class ProductService {
                         .eq(Sku::getId, existing.get(0).getId())
                         .set(Sku::getPrice, fallbackPrice)
                         .set(Sku::getUpdatedAt, LocalDateTime.now()));
+            } else {
+                // 前端从「多种款式」切回「单一款式」时不传 skus：下架原变体，生成默认 SKU，
+                // 库存沿用商品当前汇总库存（前端 update 不改库存，后续走 stock-adjust）
+                int currentStock = p.getStock() == null ? 0 : p.getStock();
+                for (Sku s : existing) {
+                    if (s.getStatus() == null || s.getStatus() != 3) {
+                        skuMapper.update(null, new LambdaUpdateWrapper<Sku>()
+                                .eq(Sku::getId, s.getId())
+                                .set(Sku::getStatus, 3)
+                                .set(Sku::getUpdatedAt, LocalDateTime.now()));
+                    }
+                }
+                insertSku(p.getId(), defaultSkuNo(p.getId()), null, fallbackPrice, currentStock, 0);
+                productMapper.update(null, new LambdaUpdateWrapper<Product>()
+                        .eq(Product::getId, p.getId())
+                        .set(Product::getPrice, fallbackPrice)
+                        .set(Product::getStock, currentStock)
+                        .set(Product::getUpdatedAt, LocalDateTime.now()));
             }
             return;
         }
@@ -409,7 +427,7 @@ public class ProductService {
             if (input == null) {
                 throw new BizException(ErrorCode.PARAM_ERROR.getCode(), "第 " + row + " 个 SKU 为空");
             }
-            Map<String, String> spec = normalizeSpec(input.spec(), row);
+            Map<String, String> spec = normalizeSpec(input.specJson(), row);
             String specJson = spec.isEmpty() ? null : writeSpec(spec);
             if (!seenSpec.add(specJson == null ? "" : specJson)) {
                 throw new BizException(ErrorCode.PARAM_ERROR.getCode(), "第 " + row + " 个 SKU 规格重复");
@@ -420,9 +438,19 @@ public class ProductService {
                         "第 " + row + " 个 SKU 价格必须大于 0");
             }
 
-            Sku target = null;
+            // 编码优先级：编辑回传的 skuNo > 规格码 code > 按 spec 生成哈希
             String explicitNo = input.skuNo() == null ? null : input.skuNo().trim();
-            if (!publish && explicitNo != null && !explicitNo.isEmpty()) {
+            String code = input.code() == null ? null : input.code().trim().toUpperCase();
+            if ((explicitNo == null || explicitNo.isEmpty()) && code != null && !code.isEmpty()) {
+                if (!code.matches("[A-Z0-9]{1,20}")) {
+                    throw new BizException(ErrorCode.PARAM_ERROR.getCode(),
+                            "第 " + row + " 个 SKU 代号只能用大写字母或数字，最多 20 位");
+                }
+                explicitNo = defaultSkuNo(p.getId()) + "-" + code;
+            }
+
+            Sku target = null;
+            if (explicitNo != null && !explicitNo.isEmpty()) {
                 String prefix = defaultSkuNo(p.getId());
                 if (!explicitNo.equals(prefix) && !explicitNo.startsWith(prefix + "-")) {
                     throw new BizException(ErrorCode.PARAM_ERROR.getCode(),
@@ -650,7 +678,8 @@ public class ProductService {
         String candidate = base + "-" + hash;
         int suffix = 2;
         while (used.contains(candidate)) {
-            candidate = base + "-" + hash + "-" + suffix++;
+            // 不追加连字符：前端把 skuNo 第三段之后整体当规格码，只允许大写字母/数字
+            candidate = base + "-" + hash + suffix++;
         }
         return candidate;
     }

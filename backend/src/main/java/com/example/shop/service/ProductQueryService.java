@@ -186,7 +186,17 @@ public class ProductQueryService {
         } else {
             q.ne(Sku::getStatus, 3);
         }
-        return skuMapper.selectList(q).stream().map(this::toSkuView).toList();
+        List<Sku> skus = skuMapper.selectList(q);
+        // 只有一条默认 SKU 时按「单一款式」返回空列表，前端编辑页据此保持单规格模式
+        if (skus.size() == 1 && isDefaultSku(skus.get(0), productId)) {
+            return List.of();
+        }
+        return skus.stream().map(this::toSkuView).toList();
+    }
+
+    private boolean isDefaultSku(Sku sku, Long productId) {
+        return ("P-" + productId).equals(sku.getSkuNo())
+                && (sku.getSpecJson() == null || sku.getSpecJson().isBlank());
     }
 
     private ProductDtos.SkuView toSkuView(Sku sku) {
