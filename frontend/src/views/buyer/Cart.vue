@@ -122,7 +122,7 @@ import {
   cartToFavorite
 } from '@/api/buyer'
 import { formatMoney } from '@/utils/format'
-import { STORAGE_KEYS } from '@/constants/storageKeys'
+import { saveCheckoutSelection } from '@/utils/cartSession'
 import BuyerHeader from '@/components/BuyerHeader.vue'
 
 const router = useRouter()
@@ -130,6 +130,8 @@ const router = useRouter()
 const loading = ref(false)
 const converting = ref(false)
 const cartList = ref([])
+// 迭代5 A2-5：Web 车对应的 ACP cart_id（cart_ 开头），结算时只持久化它
+const acpCartId = ref('')
 
 // 已勾选且在售的条目（已下架不可勾选，天然被排除）
 const checkedList = computed(() => cartList.value.filter(item => item.checked && item.available))
@@ -165,6 +167,8 @@ async function loadCart() {
   try {
     const res = await getCartList()
     const list = res?.list || []
+    // acpCartId 可能在响应顶层，也可能挂在每行上（后端两种都给，这里都兜住）
+    acpCartId.value = res?.acpCartId || list[0]?.acpCartId || ''
     cartList.value = list.map(item => ({
       ...item,
       // 默认勾选在售商品，已下架不勾选
@@ -233,17 +237,14 @@ async function handleToFavorite() {
   }
 }
 
-// 结算（C.2-02）：先跳「确认订单」页选收货地址，再在下单页完成库存校验 + 建单
-// 勾选的商品ID通过 sessionStorage 传递，刷新下单页也不会丢
+// 结算（C.2-02 / A2-5）：先跳「确认订单」页选收货地址，再完成库存校验 + 建单
+// 持久化 acpCartId（智能体凭它读同一批 line_items）；勾选是瞬时状态，走 query 传，不落存储
 function handleCheckout() {
   const ids = checkedList.value.map(item => item.productId)
   if (ids.length === 0) return ElMessage.warning('请先勾选要结算的商品')
 
-  sessionStorage.setItem(
-    STORAGE_KEYS.PENDING_CHECKOUT,
-    JSON.stringify({ productIds: ids })
-  )
-  router.push('/buyer/checkout')
+  saveCheckoutSelection({ cartId: acpCartId.value, productIds: ids })
+  router.push({ path: '/buyer/checkout', query: { ids: ids.join(',') } })
 }
 
 function goDetail(productId) {
