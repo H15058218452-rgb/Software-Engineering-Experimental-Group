@@ -168,16 +168,15 @@
 
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue'
-import { useRouter, useRoute } from 'vue-router'
+import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Select } from '@element-plus/icons-vue'
 import { getCartList, getAddressList, createAddress, checkoutCart } from '@/api/buyer'
 import { formatMoney } from '@/utils/format'
-import { readCheckoutSelection, clearCheckoutSelection, parseSelectionIds } from '@/utils/cartSession'
+import { readCheckoutSelection, clearCheckoutSelection } from '@/utils/cartSession'
 import BuyerHeader from '@/components/BuyerHeader.vue'
 
 const router = useRouter()
-const route = useRoute()
 
 const MAX_ADDRESS = 10
 
@@ -229,14 +228,8 @@ function onImgError(e) {
 
 /* ---------------- 数据加载 ---------------- */
 
-// 本次要结算的商品：勾选态走路由 query（?ids=1,2，瞬时、刷新可恢复），
-// 存储里只有 acpCartId，不再放商品列表；老数据（存过 productIds）仍兼容。
-function readPendingSelection() {
-  const fromQuery = parseSelectionIds(route.query.ids)
-  if (fromQuery.length) return fromQuery
-  return readCheckoutSelection().productIds
-}
-
+// 结算范围 = 购物车勾选态（服务端 cart.selected，购物车页勾选时已落库）。
+// 前端不再用 query / sessionStorage 传商品列表，只从 localStorage 恢复 acpCartId。
 function clearPendingSelection() {
   clearCheckoutSelection()
 }
@@ -244,22 +237,20 @@ function clearPendingSelection() {
 async function loadData() {
   loading.value = true
   try {
-    productIds.value = readPendingSelection()
-
     const [cartRes, addrRes] = await Promise.all([getCartList(), getAddressList()])
     const cartItems = cartRes?.list || []
     // 优先用存储里的 cart_id（购物车页写入），后端未给时退化为响应自带的 acpCartId
     acpCartId.value = readCheckoutSelection().cartId || cartRes?.acpCartId || ''
 
-    // 只保留本次勾选的商品；直接从别处进入（没带 ids）时按在售商品全量结算
-    const targets = productIds.value.length
-      ? productIds.value
-      : cartItems.filter(i => i.available !== false).map(i => String(i.productId))
-    // 提交下单时用的是 productIds，兜底后要回写，否则会提交空清单
-    productIds.value = targets
-    items.value = cartItems.filter(i => targets.includes(String(i.productId)))
-    if (!parseSelectionIds(route.query.ids).length && items.value.length) {
-      ElMessage.info('未指定结算商品，已按购物车内全部在售商品结算')
+    // 只结算勾选项；可用性由后端 available 判定，已下架的行勾选会被后端拒绝
+    const chosen = cartItems.filter(i => !!i.selected && i.available !== false)
+    items.value = chosen
+    productIds.value = chosen.map(i => String(i.productId))
+
+    if (!chosen.length) {
+      ElMessage.warning('购物车没有可结算的勾选商品，请先勾选后再结算')
+      router.replace('/buyer/cart')
+      return
     }
 
     addressList.value = addrRes?.list || []

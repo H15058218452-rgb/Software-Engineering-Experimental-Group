@@ -24,7 +24,13 @@ function adaptCartItem(i) {
     quantity: Number(i.quantity),
     subtotal: i.subtotal,
     available: i.available !== false,
-    statusText: i.productStatusText
+    statusText: i.productStatusText,
+    // 勾选态来自服务端 cart.selected；后端给的是 0/1，也可能给布尔，两种都认
+    selected: i.selected === undefined || i.selected === null
+      ? undefined
+      : !!(i.selected === true || Number(i.selected) === 1),
+    // 行级 acpCartId：顶层缺失时用它兜底，保证 cart_id 一定能拿到
+    acpCartId: i.acpCartId || ''
   }
 }
 
@@ -34,6 +40,9 @@ function adaptCartList(res) {
     total: res?.itemCount ?? items.length,
     // 后端 selectedAmount = 已勾选项合计，口径与页面一致
     totalAmount: res?.selectedAmount ?? '0.00',
+    // 之前漏了这个字段，导致购物车页 acpCartId 永远为空、A2-5 的
+    //「前端只持久化 cart_id」实际没生效
+    acpCartId: res?.acpCartId || items.find(i => i.acpCartId)?.acpCartId || '',
     list: items.map(adaptCartItem)
   }
 }
@@ -122,6 +131,21 @@ export function getCartList() {
 export function updateCartQuantity(productId, quantity) {
   return request.put(`/buyer/cart/${encodeURIComponent(productId)}`, {
     quantity: Number(quantity)
+  })
+}
+
+/**
+ * 勾选状态落库（迭代5 A2-5）。
+ *
+ * 后端 cart 表本来就有 selected 列、PUT 也支持 selected，之前前端把勾选当成纯本地状态，
+ * 导致跳结算页要靠 ?ids= 传递、刷新就丢。改为落库后：
+ *   - 结算页直接读服务端 selected，前端不需要再传任何商品列表
+ *   - 换设备/刷新后勾选态仍在
+ *   - 后端 update 内部会顺带刷新 ACP 车，与智能体看到的一致
+ */
+export function updateCartSelected(productId, selected) {
+  return request.put(`/buyer/cart/${encodeURIComponent(productId)}`, {
+    selected: selected ? 1 : 0
   })
 }
 
