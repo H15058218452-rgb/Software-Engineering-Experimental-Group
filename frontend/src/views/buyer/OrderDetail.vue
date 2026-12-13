@@ -34,8 +34,8 @@
           </div>
 
           <div class="status-right">
-            <!-- 待支付：展示 expireAt 倒计时 -->
-            <div v-if="isPendingPay" class="countdown">
+            <!-- 待支付：展示 expireAt 倒计时（ACP 单暂未下发 expireAt，无则不显示，避免 00:00:00） -->
+            <div v-if="isPendingPay && order.expireAt" class="countdown">
               <span class="cd-label">支付剩余</span>
               <span class="cd-value">{{ countdownText }}</span>
             </div>
@@ -153,6 +153,13 @@
           <h3 class="card-title">支付信息</h3>
           <div class="info-grid">
             <div class="info-row"><span>订单号</span><span>{{ order.orderNo }}</span></div>
+            <!-- 迭代5 A3-7：智能体经 ACP complete 生成的订单，标出来源与结算会话 -->
+            <div v-if="isAgentOrder(order)" class="info-row">
+              <span>订单来源</span><span>智能体（ACP）生成</span>
+            </div>
+            <div v-if="agentSessionId(order)" class="info-row">
+              <span>结算会话</span><span>{{ agentSessionId(order) }}</span>
+            </div>
             <div class="info-row"><span>下单时间</span><span>{{ formatTime(order.createdAt) }}</span></div>
             <div class="info-row">
               <span>支付渠道</span>
@@ -278,7 +285,7 @@ import {
   afterSaleStatusTextForBuyer,
   isAfterSaleOngoing
 } from '@/constants/afterSaleStatus'
-import { isAgentOrder, permalinkPath } from '@/utils/acp'
+import { isAgentOrder, agentSessionId, permalinkPath } from '@/utils/acp'
 import BuyerHeader from '@/components/BuyerHeader.vue'
 
 const route = useRoute()
@@ -325,6 +332,11 @@ const countdownText = computed(() => {
 const statusHint = computed(() => {
   const s = Number(order.value?.status)
   const map = {
+    // 迭代5 A3-7：ACP complete 建单落 10，买家回 Web 付款
+    [ORDER_STATUS.PENDING]: {
+      title: '等待付款',
+      sub: '该订单由智能体生成，请在 Web 端完成支付，支付后由商家继续发货'
+    },
     [ORDER_STATUS.PENDING_PAY]: {
       title: '等待付款',
       sub: '请在倒计时结束前完成支付，超时订单将自动关闭并释放库存'
