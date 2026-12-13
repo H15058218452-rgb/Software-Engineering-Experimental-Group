@@ -19,6 +19,8 @@ public class AcpProperties {
     private String publicBaseUrl = "http://localhost:8080";
     /** 购物车 TTL（天），过期后 GET 返回 404 CART_NOT_FOUND */
     private int cartTtlDays = 7;
+    /** 结算会话 TTL（小时），过期后读取返回 404 SESSION_NOT_FOUND */
+    private int checkoutTtlHours = 24;
 
     public String getApiKey() { return apiKey; }
     public void setApiKey(String apiKey) { this.apiKey = apiKey; }
@@ -28,4 +30,6 @@ public class AcpProperties {
     public void setPublicBaseUrl(String publicBaseUrl) { this.publicBaseUrl = publicBaseUrl; }
     public int getCartTtlDays() { return cartTtlDays; }
     public void setCartTtlDays(int cartTtlDays) { this.cartTtlDays = cartTtlDays; }
+    public int getCheckoutTtlHours() { return checkoutTtlHours; }
+    public void setCheckoutTtlHours(int checkoutTtlHours) { this.checkoutTtlHours = checkoutTtlHours; }
 }
