@@ -1,6 +1,7 @@
 package com.example.shop.common;
 
 import com.example.shop.controller.AgentCartController;
+import com.example.shop.controller.AgentFeedController;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.Ordered;
@@ -16,7 +17,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
  * 只作用于 AgentCartController，返回协议要求的 HTTP 状态码与 {type, code, message, param}。
  * 必须高于 GlobalExceptionHandler，否则会被站内 {code, message, data} 结构覆盖。
  */
-@RestControllerAdvice(assignableTypes = AgentCartController.class)
+@RestControllerAdvice(assignableTypes = {AgentCartController.class, AgentFeedController.class})
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class AcpExceptionHandler {
 
