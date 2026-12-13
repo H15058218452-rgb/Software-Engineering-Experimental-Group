@@ -27,6 +27,8 @@ public class Order {
     private BigDecimal totalAmount;
     /** 10客户下单 15待支付 18已支付 20商家确认 30备货完成 40已发货 50交易完成 90已取消 */
     private Integer status;
+    /** ACP 结算会话ID（迭代 5）：由 /checkout_sessions/{id}/complete 下单时写入，普通下单为 null */
+    private String checkoutSessionId;
     /** 支付截止时间，下单后 24 小时；超时由定时任务自动取消 */
     private LocalDateTime payDeadline;
     /** 支付成功时间 */
@@ -44,6 +46,8 @@ public class Order {
     public void setTotalAmount(BigDecimal totalAmount) { this.totalAmount = totalAmount; }
     public Integer getStatus() { return status; }
     public void setStatus(Integer status) { this.status = status; }
+    public String getCheckoutSessionId() { return checkoutSessionId; }
+    public void setCheckoutSessionId(String checkoutSessionId) { this.checkoutSessionId = checkoutSessionId; }
     public LocalDateTime getPayDeadline() { return payDeadline; }
     public void setPayDeadline(LocalDateTime payDeadline) { this.payDeadline = payDeadline; }
     public LocalDateTime getPaidAt() { return paidAt; }
