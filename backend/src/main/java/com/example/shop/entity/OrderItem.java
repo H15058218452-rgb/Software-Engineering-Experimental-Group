@@ -16,6 +16,8 @@ public class OrderItem {
     private Long id;
     private Long orderId;
     private Long productId;
+    /** 下单时的 SKU 编码快照（迭代 5）：普通下单为 null，ACP 结算必填 */
+    private String skuNo;
     private String productName;
     private BigDecimal price;
     private Integer quantity;
@@ -27,6 +29,8 @@ public class OrderItem {
     public void setOrderId(Long orderId) { this.orderId = orderId; }
     public Long getProductId() { return productId; }
     public void setProductId(Long productId) { this.productId = productId; }
+    public String getSkuNo() { return skuNo; }
+    public void setSkuNo(String skuNo) { this.skuNo = skuNo; }
     public String getProductName() { return productName; }
     public void setProductName(String productName) { this.productName = productName; }
     public BigDecimal getPrice() { return price; }
