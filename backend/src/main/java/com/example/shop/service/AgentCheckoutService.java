@@ -68,6 +68,8 @@ public class AgentCheckoutService {
     private static final String SCOPE_CANCEL = "POST /checkout_sessions/{id}/cancel";
 
     private static final int MAX_QUANTITY = 999;
+    /** 建单后的支付时限（小时），与 OrderService 站内下单保持一致，超时由 OrderTimeoutJob 取消。 */
+    private static final int PAY_TIMEOUT_HOURS = 24;
     private static final DateTimeFormatter DAY = DateTimeFormatter.BASIC_ISO_DATE;
     private static final Pattern DEFAULT_SKU = Pattern.compile("^P-(\\d+)$");
 
@@ -231,7 +233,7 @@ public class AgentCheckoutService {
             productMapper.syncStockFromSkus(productId);
         }
 
-        // 2. 建订单：状态 10 客户下单，明细带 sku_no 快照
+        // 2. 建订单：状态 15 待支付（与站内下单一致，PaymentService 只认 15），明细带 sku_no 快照
         String buyerId = req != null && req.buyer() != null && req.buyer().id() != null
                 && !req.buyer().id().isBlank() ? req.buyer().id().trim() : session.getBuyerId();
         String buyerName = req != null && req.buyer() != null && req.buyer().name() != null
@@ -243,7 +245,8 @@ public class AgentCheckoutService {
         order.setOrderNo(nextOrderNo());
         order.setCustomerId(customerId);
         order.setTotalAmount(toYuan(subtotal(lineItems)));
-        order.setStatus(OrderStatus.PENDING.getCode());
+        order.setStatus(OrderStatus.WAIT_PAY.getCode());
+        order.setPayDeadline(now.plusHours(PAY_TIMEOUT_HOURS));
         order.setCheckoutSessionId(session.getId());
         order.setCreatedAt(now);
         order.setUpdatedAt(now);
@@ -388,8 +391,9 @@ public class AgentCheckoutService {
         if (COMPLETED.equals(session.getStatus()) && session.getOrderId() != null) {
             Order entity = orderMapper.selectById(session.getOrderId());
             if (entity != null) {
+                // permalink 指向买家端页面（前端 /orders/{orderNo}），不是后端 ACP 地址
                 order = new AgentCheckoutDtos.OrderRefView(entity.getOrderNo(), session.getId(),
-                        trimTrailingSlash(acpProperties.getPublicBaseUrl()) + "/orders/" + entity.getOrderNo());
+                        trimTrailingSlash(acpProperties.getWebBaseUrl()) + "/orders/" + entity.getOrderNo());
             }
         }
         String base = trimTrailingSlash(acpProperties.getPublicBaseUrl())
@@ -492,11 +496,17 @@ public class AgentCheckoutService {
     }
 
     /**
-     * 智能体买家映射为站内 buyer：username = acp-{sha256(外部标识) 前 12 位}，
-     * 同一标识始终复用同一账号，订单归属稳定；密码为随机串，不可用于登录。
+     * 智能体买家映射为站内 buyer：优先复用站内真实账号（buyer.id / username / phone 精确匹配），
+     * 这样买家在 Web 端登录后能在「我的订单」里看到 Agent 下的单；
+     * 匹配不到才建影子账号 username = acp-{sha256(外部标识) 前 12 位}，同一标识复用同一账号，
+     * 密码为随机串，不可用于登录。
      */
     private Long ensureBuyerId(String buyerId, String buyerName) {
         String external = buyerId == null || buyerId.isBlank() ? "guest" : buyerId.trim();
+        Long stationId = "guest".equals(external) ? null : matchStationBuyer(external);
+        if (stationId != null) {
+            return stationId;
+        }
         String username = "acp-" + sha256(external).substring(0, 12);
         Buyer existing = buyerMapper.selectOne(new LambdaQueryWrapper<Buyer>()
                 .eq(Buyer::getUsername, username));
@@ -520,6 +530,26 @@ public class AgentCheckoutService {
             }
             return concurrent.getId();
         }
+    }
+
+    /** 站内账号匹配：纯数字按 buyer.id，其余按 username / phone 精确匹配；找不到返回 null。 */
+    private Long matchStationBuyer(String external) {
+        if (external.matches("\\d{1,18}")) {
+            Buyer byId = buyerMapper.selectById(Long.valueOf(external));
+            if (byId != null) {
+                return byId.getId();
+            }
+        }
+        Buyer byUsername = buyerMapper.selectOne(new LambdaQueryWrapper<Buyer>()
+                .eq(Buyer::getUsername, external)
+                .last("LIMIT 1"));
+        if (byUsername != null) {
+            return byUsername.getId();
+        }
+        Buyer byPhone = buyerMapper.selectOne(new LambdaQueryWrapper<Buyer>()
+                .eq(Buyer::getPhone, external)
+                .last("LIMIT 1"));
+        return byPhone == null ? null : byPhone.getId();
     }
 
     // ---------------- 金额与文本工具 ----------------

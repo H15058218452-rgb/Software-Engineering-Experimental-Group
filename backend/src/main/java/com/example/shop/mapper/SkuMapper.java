@@ -19,4 +19,8 @@ public interface SkuMapper extends BaseMapper<Sku> {
     @Update("UPDATE sku SET stock = stock - #{qty}, updated_at = NOW(3) "
             + "WHERE sku_no = #{skuNo} AND status = 0 AND stock >= #{qty}")
     int deductStock(@Param("skuNo") String skuNo, @Param("qty") int qty);
+
+    /** 取消订单回补 SKU 库存：按 sku_no 加数量，不回改商品汇总（由调用方重算镜像）。 */
+    @Update("UPDATE sku SET stock = stock + #{qty}, updated_at = NOW(3) WHERE sku_no = #{skuNo}")
+    int restoreStock(@Param("skuNo") String skuNo, @Param("qty") int qty);
 }
