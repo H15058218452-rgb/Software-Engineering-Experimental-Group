@@ -15,8 +15,10 @@ public class AcpProperties {
     private String apiKey = "sk-acp-group6-demo";
     /** 协议版本，请求头 API-Version 必须一致 */
     private String apiVersion = "2026-11-19";
-    /** 对外公网地址，用于拼 links[].href */
+    /** ACP 服务对外地址（后端），用于拼 acp.json endpoints 与 links[].href */
     private String publicBaseUrl = "http://localhost:8080";
+    /** 买家端页面地址（前端），用于拼订单 permalink_url，后端无 /orders 页面路由 */
+    private String webBaseUrl = "http://localhost:5173";
     /** 购物车 TTL（天），过期后 GET 返回 404 CART_NOT_FOUND */
     private int cartTtlDays = 7;
     /** 结算会话 TTL（小时），过期后读取返回 404 SESSION_NOT_FOUND */
@@ -28,6 +30,8 @@ public class AcpProperties {
     public void setApiVersion(String apiVersion) { this.apiVersion = apiVersion; }
     public String getPublicBaseUrl() { return publicBaseUrl; }
     public void setPublicBaseUrl(String publicBaseUrl) { this.publicBaseUrl = publicBaseUrl; }
+    public String getWebBaseUrl() { return webBaseUrl; }
+    public void setWebBaseUrl(String webBaseUrl) { this.webBaseUrl = webBaseUrl; }
     public int getCartTtlDays() { return cartTtlDays; }
     public void setCartTtlDays(int cartTtlDays) { this.cartTtlDays = cartTtlDays; }
     public int getCheckoutTtlHours() { return checkoutTtlHours; }
