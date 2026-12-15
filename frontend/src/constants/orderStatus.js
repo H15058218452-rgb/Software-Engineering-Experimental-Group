@@ -51,9 +51,13 @@ export function isCustomerCancellable(status) {
   return CUSTOMER_CANCELLABLE_STATUS.includes(Number(status))
 }
 
-/* 待支付：订单页展示「去支付」，并展示 expireAt 倒计时 */
+/* 待支付：订单页展示「去支付」，并展示 expireAt 倒计时
+ * 迭代5 A3-7：ACP `complete` 建单落 10「客户下单」（协议侧 PENDING），
+ * 买家仍需回 Web 付款，所以 10 与 15 都算「待支付」。
+ * 后端若把 ACP 单改落 15，这里不用改。 */
 export function isAwaitingPayment(status) {
-  return Number(status) === ORDER_STATUS.PENDING_PAY
+  const s = Number(status)
+  return s === ORDER_STATUS.PENDING_PAY || s === ORDER_STATUS.PENDING
 }
 
 /* 确认收货：只有 40 开始发货才可点（C.1-07） */
@@ -82,6 +86,8 @@ export function orderStatusTagType(status) {
   if (s === ORDER_STATUS.COMPLETED) return 'success'
   if (s === ORDER_STATUS.CANCELLED) return 'info'
   if (s === ORDER_STATUS.PENDING_PAY) return 'danger'
+  // 10：ACP 单的初始态，语义上等同「待支付」，配色跟着 15 走
+  if (s === ORDER_STATUS.PENDING) return 'danger'
   return 'warning'
 }
 

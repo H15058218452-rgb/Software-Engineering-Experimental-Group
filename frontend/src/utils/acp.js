@@ -70,14 +70,23 @@ function checkoutTotalText(label) {
 /**
  * 判断订单是否由智能体（ACP complete）生成。
  *
- * 现状：`order` 表与 OrderView 都还没有来源字段（杜美芳的任务 A3-7 才补），
- * 所以这里按候选字段名兜底：只要后端给 source / orderSource 且值为 AGENT|ACP 就认。
- * 字段最终定名后，只需改这里一处。
+ * 后端 order 表里真正的关联字段是 `checkout_session_id`（migration-k 加的），
+ * 但它还没进 OrderView；所以这里按「有没有结算会话 ID」主判，再兼容来源字段：
+ *   - checkout_session_id / checkoutSessionId 非空 → agent 单（最可靠）
+ *   - source / orderSource ∈ AGENT|ACP → agent 单
+ * 杜美芳把字段透出后，这里不用再改。
  */
 const AGENT_SOURCE_VALUES = ['AGENT', 'ACP']
 
+export function agentSessionId(order) {
+  if (!order) return ''
+  const raw = order.checkoutSessionId ?? order.checkout_session_id
+  return typeof raw === 'string' ? raw : ''
+}
+
 export function isAgentOrder(order) {
   if (!order) return false
+  if (agentSessionId(order)) return true
   const raw = order.source ?? order.orderSource
   if (typeof raw !== 'string') return false
   return AGENT_SOURCE_VALUES.includes(raw.trim().toUpperCase())
