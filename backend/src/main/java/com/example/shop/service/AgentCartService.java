@@ -227,8 +227,8 @@ public class AgentCartService {
     }
 
     /**
-     * 按 sku_no 找 SKU；存量商品默认 SKU 尚未落库时，用 P-{productId} 兜底解析，
-     * 避免启动后新建商品必须重启才能进购物车。
+     * 按 sku_no 找 SKU；只有「完全没有 SKU 行」的存量单规格商品才允许用 P-{productId} 兜底。
+     * 多规格商品即使传来 P-{id} 也返回 null，避免 GET /carts/{id} 合成假 SKU。
      */
     private Sku findSku(String skuNo) {
         Sku sku = skuMapper.selectOne(new LambdaQueryWrapper<Sku>().eq(Sku::getSkuNo, skuNo));
@@ -247,6 +247,12 @@ public class AgentCartService {
         }
         Product product = productMapper.selectById(productId);
         if (product == null) {
+            return null;
+        }
+        Long skuCount = skuMapper.selectCount(new LambdaQueryWrapper<Sku>()
+                .eq(Sku::getProductId, productId));
+        if (skuCount != null && skuCount > 0) {
+            // 已生成 SKU 的商品（尤其是多规格）：P-{id} 不是真实 SKU，禁止兜底
             return null;
         }
         Sku synthesized = new Sku();
