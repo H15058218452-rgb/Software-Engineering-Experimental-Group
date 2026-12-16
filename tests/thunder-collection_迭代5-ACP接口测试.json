@@ -1,224 +1,340 @@
 {
-  "client": "Thunder Client",
-  "clientVersion": "3.0.0",
-  "collections": [
-    {
-      "name": "迭代5-ACP接口测试",
-      "folders": [
+    "clientName": "Thunder Client",
+    "collectionName": "迭代5-ACP接口测试",
+    "collectionId": "236b837a-b0fa-46c1-b2f4-644fc90118ad",
+    "dateExported": "2026-12-16T17:31:13.876Z",
+    "version": "1.4",
+    "folders": [],
+    "requests": [
         {
-          "name": "发现文档",
-          "requests": [
-            {
-              "_id": "acp-disc-001",
-              "name": "GET /.well-known/acp.json",
-              "url": "{{base_url}}/.well-known/acp.json",
-              "method": "GET",
-              "headers": [],
-              "params": [],
-              "body": {},
-              "auth": {},
-              "settings": {}
+            "_id": "a2c68ba5-d1d8-4752-90c0-3af777ba49c6",
+            "colId": "236b837a-b0fa-46c1-b2f4-644fc90118ad",
+            "containerId": "",
+            "name": "发现文档 - GET /.well-known/acp.json",
+            "url": "http://localhost:8080/.well-known/acp.json",
+            "method": "GET",
+            "sortNum": 10000,
+            "created": "2026-12-16T17:29:57.007Z",
+            "modified": "2026-12-16T17:29:57.007Z",
+            "headers": [],
+            "body": {
+                "raw": []
             }
-          ]
         },
         {
-          "name": "Feed商品流",
-          "requests": [
-            {
-              "_id": "feed-001",
-              "name": "C-01 无token -> 401",
-              "url": "{{base_url}}/api/agent/feed?page=1&size=5",
-              "method": "GET",
-              "headers": [
-                { "name": "API-Version", "value": "{{api_version}}" }
-              ],
-              "params": [
-                { "name": "page", "value": "1" },
-                { "name": "size", "value": "5" }
-              ],
-              "body": {},
-              "auth": {},
-              "settings": {}
-            },
-            {
-              "_id": "feed-002",
-              "name": "C-02 size=101 -> 400",
-              "url": "{{base_url}}/api/agent/feed?page=1&size=101",
-              "method": "GET",
-              "headers": [
-                { "name": "Authorization", "value": "Bearer {{acp_api_key}}" },
-                { "name": "API-Version", "value": "{{api_version}}" }
-              ],
-              "params": [
-                { "name": "page", "value": "1" },
-                { "name": "size", "value": "101" }
-              ],
-              "body": {},
-              "auth": {},
-              "settings": {}
-            },
-            {
-              "_id": "feed-003",
-              "name": "Feed正常请求",
-              "url": "{{base_url}}/api/agent/feed?page=1&size=50",
-              "method": "GET",
-              "headers": [
-                { "name": "Authorization", "value": "Bearer {{acp_api_key}}" },
-                { "name": "API-Version", "value": "{{api_version}}" }
-              ],
-              "params": [
-                { "name": "page", "value": "1" },
-                { "name": "size", "value": "50" }
-              ],
-              "body": {},
-              "auth": {},
-              "settings": {}
+            "_id": "54667e2e-b909-45a8-a1fd-c0cdf9b1f40f",
+            "colId": "236b837a-b0fa-46c1-b2f4-644fc90118ad",
+            "containerId": "",
+            "name": "C-01 Feed无token -> 401",
+            "url": "http://localhost:8080/api/agent/feed?page=1&size=5",
+            "method": "GET",
+            "sortNum": 20000,
+            "created": "2026-12-16T17:29:57.008Z",
+            "modified": "2026-12-16T17:29:57.008Z",
+            "headers": [
+                {
+                    "name": "API-Version",
+                    "value": "2026-11-19"
+                }
+            ],
+            "body": {
+                "raw": []
             }
-          ]
         },
         {
-          "name": "Checkout全流程",
-          "requests": [
-            {
-              "_id": "chk-001",
-              "name": "C-08 SKU不存在 -> 404",
-              "url": "{{base_url}}/checkout_sessions",
-              "method": "POST",
-              "headers": [
-                { "name": "Authorization", "value": "Bearer {{acp_api_key}}" },
-                { "name": "API-Version", "value": "{{api_version}}" },
-                { "name": "Content-Type", "value": "application/json" },
-                { "name": "Idempotency-Key", "value": "{{idempotency_key}}" }
-              ],
-              "body": {
-                "type": "json",
-                "raw": "{\"buyer\":{\"id\":\"buyer-01\",\"name\":\"test\"},\"line_items\":[{\"id\":\"P-99999\",\"quantity\":1}],\"currency\":\"CNY\"}"
-              },
-              "auth": {},
-              "settings": {}
-            },
-            {
-              "_id": "chk-002",
-              "name": "C-04 创建Checkout会话",
-              "url": "{{base_url}}/checkout_sessions",
-              "method": "POST",
-              "headers": [
-                { "name": "Authorization", "value": "Bearer {{acp_api_key}}" },
-                { "name": "API-Version", "value": "{{api_version}}" },
-                { "name": "Content-Type", "value": "application/json" },
-                { "name": "Idempotency-Key", "value": "{{idempotency_key}}" }
-              ],
-              "body": {
-                "type": "json",
-                "raw": "{\"buyer\":{\"id\":\"13512345678\",\"name\":\"test\"},\"line_items\":[{\"id\":\"P-1\",\"quantity\":1},{\"id\":\"P-3\",\"quantity\":2}],\"currency\":\"CNY\"}"
-              },
-              "auth": {},
-              "settings": {}
-            },
-            {
-              "_id": "chk-003",
-              "name": "C-04 检索会话 GET {id}",
-              "url": "{{base_url}}/checkout_sessions/{{session_id}}",
-              "method": "GET",
-              "headers": [
-                { "name": "Authorization", "value": "Bearer {{acp_api_key}}" },
-                { "name": "API-Version", "value": "{{api_version}}" }
-              ],
-              "params": [],
-              "body": {},
-              "auth": {},
-              "settings": {}
-            },
-            {
-              "_id": "chk-004",
-              "name": "更新会话 line_items",
-              "url": "{{base_url}}/checkout_sessions/{{session_id}}",
-              "method": "POST",
-              "headers": [
-                { "name": "Authorization", "value": "Bearer {{acp_api_key}}" },
-                { "name": "API-Version", "value": "{{api_version}}" },
-                { "name": "Content-Type", "value": "application/json" },
-                { "name": "Idempotency-Key", "value": "{{idempotency_key}}" }
-              ],
-              "body": {
-                "type": "json",
-                "raw": "{\"line_items\":[{\"id\":\"P-1\",\"quantity\":5}]}"
-              },
-              "auth": {},
-              "settings": {}
-            },
-            {
-              "_id": "chk-005",
-              "name": "C-05 幂等验证 complete",
-              "url": "{{base_url}}/checkout_sessions/{{session_id}}/complete",
-              "method": "POST",
-              "headers": [
-                { "name": "Authorization", "value": "Bearer {{acp_api_key}}" },
-                { "name": "API-Version", "value": "{{api_version}}" },
-                { "name": "Content-Type", "value": "application/json" },
-                { "name": "Idempotency-Key", "value": "{{idempotency_key}}" }
-              ],
-              "body": {
-                "type": "json",
-                "raw": "{\"buyer\":{\"id\":\"13512345678\",\"name\":\"test\"}}"
-              },
-              "auth": {},
-              "settings": {}
-            },
-            {
-              "_id": "chk-006",
-              "name": "C-07 completed后cancel -> 405",
-              "url": "{{base_url}}/checkout_sessions/{{session_id}}/cancel",
-              "method": "POST",
-              "headers": [
-                { "name": "Authorization", "value": "Bearer {{acp_api_key}}" },
-                { "name": "API-Version", "value": "{{api_version}}" },
-                { "name": "Idempotency-Key", "value": "{{idempotency_key}}" }
-              ],
-              "body": {},
-              "auth": {},
-              "settings": {}
-            },
-            {
-              "_id": "chk-007",
-              "name": "C-06 库存0 complete -> 409",
-              "url": "{{base_url}}/checkout_sessions",
-              "method": "POST",
-              "headers": [
-                { "name": "Authorization", "value": "Bearer {{acp_api_key}}" },
-                { "name": "API-Version", "value": "{{api_version}}" },
-                { "name": "Content-Type", "value": "application/json" },
-                { "name": "Idempotency-Key", "value": "{{idempotency_key}}" }
-              ],
-              "body": {
-                "type": "json",
-                "raw": "{\"buyer\":{\"id\":\"buyer-01\",\"name\":\"test\"},\"line_items\":[{\"id\":\"P-2\",\"quantity\":1}],\"currency\":\"CNY\"}"
-              },
-              "auth": {},
-              "settings": {}
+            "_id": "95751a61-5798-4984-8444-986c7e9c7620",
+            "colId": "236b837a-b0fa-46c1-b2f4-644fc90118ad",
+            "containerId": "",
+            "name": "C-02 Feed size=101 -> 400",
+            "url": "http://localhost:8080/api/agent/feed?page=1&size=101",
+            "method": "GET",
+            "sortNum": 30000,
+            "created": "2026-12-16T17:29:57.009Z",
+            "modified": "2026-12-16T17:29:57.009Z",
+            "headers": [
+                {
+                    "name": "Authorization",
+                    "value": "Bearer sk-acp-group6-demo"
+                },
+                {
+                    "name": "API-Version",
+                    "value": "2026-11-19"
+                }
+            ],
+            "body": {
+                "raw": []
             }
-          ]
+        },
+        {
+            "_id": "0291cbf8-82b4-4910-9d6c-6196c637507f",
+            "colId": "236b837a-b0fa-46c1-b2f4-644fc90118ad",
+            "containerId": "",
+            "name": "Feed正常请求 带token",
+            "url": "http://localhost:8080/api/agent/feed?page=1&size=50",
+            "method": "GET",
+            "sortNum": 40000,
+            "created": "2026-12-16T17:29:57.010Z",
+            "modified": "2026-12-16T17:29:57.010Z",
+            "headers": [
+                {
+                    "name": "Authorization",
+                    "value": "Bearer sk-acp-group6-demo"
+                },
+                {
+                    "name": "API-Version",
+                    "value": "2026-11-19"
+                }
+            ],
+            "body": {
+                "raw": []
+            }
+        },
+        {
+            "_id": "5e79a5cc-254e-4cbd-be34-5674ae8684d6",
+            "colId": "236b837a-b0fa-46c1-b2f4-644fc90118ad",
+            "containerId": "",
+            "name": "C-08 SKU不存在 -> 404",
+            "url": "http://localhost:8080/checkout_sessions",
+            "method": "POST",
+            "sortNum": 50000,
+            "created": "2026-12-16T17:29:57.011Z",
+            "modified": "2026-12-16T17:29:57.011Z",
+            "headers": [
+                {
+                    "name": "Authorization",
+                    "value": "Bearer sk-acp-group6-demo"
+                },
+                {
+                    "name": "API-Version",
+                    "value": "2026-11-19"
+                },
+                {
+                    "name": "Content-Type",
+                    "value": "application/json"
+                },
+                {
+                    "name": "Idempotency-Key",
+                    "value": "test-c08-sku-notexist"
+                }
+            ],
+            "body": {
+                "type": "json",
+                "raw": [
+                    "{",
+                    "  \"buyer\": { \"id\": \"buyer-01\", \"name\": \"test\" },",
+                    "  \"line_items\": [ { \"id\": \"P-99999\", \"quantity\": 1 } ],",
+                    "  \"currency\": \"CNY\"",
+                    "}"
+                ],
+                "form": []
+            }
+        },
+        {
+            "_id": "cd84d06c-5749-4546-a310-2162d76795e3",
+            "colId": "236b837a-b0fa-46c1-b2f4-644fc90118ad",
+            "containerId": "",
+            "name": "C-04 创建Checkout会话",
+            "url": "http://localhost:8080/checkout_sessions",
+            "method": "POST",
+            "sortNum": 60000,
+            "created": "2026-12-16T17:29:57.012Z",
+            "modified": "2026-12-16T17:29:57.012Z",
+            "headers": [
+                {
+                    "name": "Authorization",
+                    "value": "Bearer sk-acp-group6-demo"
+                },
+                {
+                    "name": "API-Version",
+                    "value": "2026-11-19"
+                },
+                {
+                    "name": "Content-Type",
+                    "value": "application/json"
+                },
+                {
+                    "name": "Idempotency-Key",
+                    "value": "test-c04-create-20261217-batch2"
+                }
+            ],
+            "body": {
+                "type": "json",
+                "raw": [
+                    "{",
+                    "  \"buyer\": { \"id\": \"13512345678\", \"name\": \"test\" },",
+                    "  \"line_items\": [ { \"id\": \"P-1\", \"quantity\": 1 }, { \"id\": \"P-3\", \"quantity\": 2 } ],",
+                    "  \"currency\": \"CNY\"",
+                    "}"
+                ],
+                "form": []
+            }
+        },
+        {
+            "_id": "bb864e93-a329-4f21-80cf-de02d84f4935",
+            "colId": "236b837a-b0fa-46c1-b2f4-644fc90118ad",
+            "containerId": "",
+            "name": "C-04 检索会话 GET {id}",
+            "url": "http://localhost:8080/checkout_sessions/cs_20261217_0012",
+            "method": "GET",
+            "sortNum": 70000,
+            "created": "2026-12-16T17:29:57.013Z",
+            "modified": "2026-12-16T17:29:57.013Z",
+            "headers": [
+                {
+                    "name": "Authorization",
+                    "value": "Bearer sk-acp-group6-demo"
+                },
+                {
+                    "name": "API-Version",
+                    "value": "2026-11-19"
+                }
+            ],
+            "body": {
+                "raw": []
+            }
+        },
+        {
+            "_id": "742fc1c9-d10d-4013-b5a9-8c9928839ca3",
+            "colId": "236b837a-b0fa-46c1-b2f4-644fc90118ad",
+            "containerId": "",
+            "name": "C-05 幂等验证 complete (第一次)",
+            "url": "http://localhost:8080/checkout_sessions/cs_20261217_0012/complete",
+            "method": "POST",
+            "sortNum": 80000,
+            "created": "2026-12-16T17:29:57.014Z",
+            "modified": "2026-12-16T17:29:57.014Z",
+            "headers": [
+                {
+                    "name": "Authorization",
+                    "value": "Bearer sk-acp-group6-demo"
+                },
+                {
+                    "name": "API-Version",
+                    "value": "2026-11-19"
+                },
+                {
+                    "name": "Content-Type",
+                    "value": "application/json"
+                },
+                {
+                    "name": "Idempotency-Key",
+                    "value": "test-c05-complete-20261217-batch2"
+                }
+            ],
+            "body": {
+                "type": "json",
+                "raw": [
+                    "{",
+                    "  \"buyer\": { \"id\": \"13512345678\", \"name\": \"test\" }",
+                    "}"
+                ],
+                "form": []
+            }
+        },
+        {
+            "_id": "404e5ede-1b53-4f34-90e0-d451b5b09183",
+            "colId": "236b837a-b0fa-46c1-b2f4-644fc90118ad",
+            "containerId": "",
+            "name": "C-05 幂等验证 complete (第二次 同key)",
+            "url": "http://localhost:8080/checkout_sessions/cs_20261217_0012/complete",
+            "method": "POST",
+            "sortNum": 90000,
+            "created": "2026-12-16T17:29:57.015Z",
+            "modified": "2026-12-16T17:29:57.015Z",
+            "headers": [
+                {
+                    "name": "Authorization",
+                    "value": "Bearer sk-acp-group6-demo"
+                },
+                {
+                    "name": "API-Version",
+                    "value": "2026-11-19"
+                },
+                {
+                    "name": "Content-Type",
+                    "value": "application/json"
+                },
+                {
+                    "name": "Idempotency-Key",
+                    "value": "test-c05-complete-20261217-batch2"
+                }
+            ],
+            "body": {
+                "type": "json",
+                "raw": [
+                    "{",
+                    "  \"buyer\": { \"id\": \"13512345678\", \"name\": \"test\" }",
+                    "}"
+                ],
+                "form": []
+            }
+        },
+        {
+            "_id": "c55d89eb-b3e1-4820-9e64-915b474ebcaa",
+            "colId": "236b837a-b0fa-46c1-b2f4-644fc90118ad",
+            "containerId": "",
+            "name": "C-07 completed后cancel -> 405",
+            "url": "http://localhost:8080/checkout_sessions/cs_20261217_0012/cancel",
+            "method": "POST",
+            "sortNum": 100000,
+            "created": "2026-12-16T17:29:57.016Z",
+            "modified": "2026-12-16T17:29:57.016Z",
+            "headers": [
+                {
+                    "name": "Authorization",
+                    "value": "Bearer sk-acp-group6-demo"
+                },
+                {
+                    "name": "API-Version",
+                    "value": "2026-11-19"
+                },
+                {
+                    "name": "Idempotency-Key",
+                    "value": "test-c07-cancel-completed"
+                }
+            ],
+            "body": {
+                "raw": []
+            }
+        },
+        {
+            "_id": "eaa2baca-9593-458e-97b6-2fd1413b8198",
+            "colId": "236b837a-b0fa-46c1-b2f4-644fc90118ad",
+            "containerId": "",
+            "name": "C-06 库存0 complete -> 409 STOCK_NOT_ENOUGH",
+            "url": "http://localhost:8080/checkout_sessions/cs_20261217_0010/complete",
+            "method": "POST",
+            "sortNum": 110000,
+            "created": "2026-12-16T17:29:57.017Z",
+            "modified": "2026-12-16T17:29:57.017Z",
+            "headers": [
+                {
+                    "name": "Authorization",
+                    "value": "Bearer sk-acp-group6-demo"
+                },
+                {
+                    "name": "API-Version",
+                    "value": "2026-11-19"
+                },
+                {
+                    "name": "Content-Type",
+                    "value": "application/json"
+                },
+                {
+                    "name": "Idempotency-Key",
+                    "value": "test-c06-stock-empty-complete"
+                }
+            ],
+            "body": {
+                "type": "json",
+                "raw": [
+                    "{",
+                    "  \"buyer\": { \"id\": \"buyer-01\", \"name\": \"test\" }",
+                    "}"
+                ],
+                "form": []
+            }
         }
-      ],
-      "requests": []
-    }
-  ],
-  "environments": [
-    {
-      "_id": "shop-env-001",
-      "name": "Shop Dev 本地",
-      "variables": [
-        { "name": "base_url", "value": "http://localhost:8080" },
-        { "name": "acp_api_key", "value": "sk-acp-group6-demo" },
-        { "name": "api_version", "value": "2026-11-19" },
-        { "name": "idempotency_key", "value": "{{$uuid}}" },
-        { "name": "session_id", "value": "cs_20261217_0005" }
-      ]
-    }
-  ],
-  "globalHeaders": [],
-  "settings": {
-    "validateRequests": true,
-    "highlightResponseBody": true
-  }
+    ],
+    "ref": "S2mxgpMggA87cgsPieWC5AiR6noR48xTjmbM-gqRqMfwWccToxeEv25SHjzMiKjC5w5YIwBTFgUIT46K-Lzgrg"
 }
