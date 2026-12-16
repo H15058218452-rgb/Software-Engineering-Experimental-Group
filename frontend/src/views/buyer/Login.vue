@@ -53,10 +53,10 @@ async function restorePendingCart() {
   let restored = 0
   for (const item of pending) {
     try {
-      await addToCart(item.productId, item.quantity)
+      await addToCart(item.productId, item.quantity, item.skuNo || '')
       restored += 1
     } catch (e) {
-      /* 商品已下架 / 已删除等情况跳过该条 */
+      /* 商品已下架 / 规格失效 / 已删除等情况跳过该条 */
     }
   }
   clearPendingCart()

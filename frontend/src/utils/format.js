@@ -22,6 +22,19 @@ export function formatCentsMoney(cents) {
   return text === '' ? '' : `¥${text}`
 }
 
+/**
+ * 规格对象 → 可读文本。
+ * 后端 specJson 形如 {"颜色":"黑","容量":"128G"}，单规格默认 SKU 为 null。
+ * 返回 "" 表示没有规格（单规格），页面据此判断是否需要展示/校验规格。
+ */
+export function formatSpec(specJson) {
+  if (!specJson || typeof specJson !== 'object') return ''
+  return Object.entries(specJson)
+    .filter(([, v]) => v !== null && v !== undefined && String(v).trim() !== '')
+    .map(([k, v]) => `${k}：${v}`)
+    .join(' / ')
+}
+
 export function formatTime(value) {
   if (!value) return ''
   const d = new Date(value)
