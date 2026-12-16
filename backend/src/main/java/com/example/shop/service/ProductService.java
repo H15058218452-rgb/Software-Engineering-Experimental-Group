@@ -1,5 +1,6 @@
 package com.example.shop.service;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.example.shop.common.BizException;
 import com.example.shop.common.ErrorCode;
@@ -7,18 +8,30 @@ import com.example.shop.common.HtmlSanitizer;
 import com.example.shop.dto.ProductDtos;
 import com.example.shop.entity.Intent;
 import com.example.shop.entity.Product;
+import com.example.shop.entity.Sku;
 import com.example.shop.enums.Disposition;
 import com.example.shop.enums.ProductStatus;
 import com.example.shop.mapper.IntentMapper;
 import com.example.shop.mapper.ProductMapper;
+import com.example.shop.mapper.SkuMapper;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 
 /**
  * 商品写操作服务（迭代 2 · 挑战需求 A）。
@@ -38,15 +51,17 @@ public class ProductService {
 
     private final ProductMapper productMapper;
     private final IntentMapper intentMapper;
+    private final SkuMapper skuMapper;
     private final CategoryService categoryService;
     private final ProductQueryService queryService;
     private final ObjectMapper objectMapper;
 
-    public ProductService(ProductMapper productMapper, IntentMapper intentMapper,
+    public ProductService(ProductMapper productMapper, IntentMapper intentMapper, SkuMapper skuMapper,
                           CategoryService categoryService, ProductQueryService queryService,
                           ObjectMapper objectMapper) {
         this.productMapper = productMapper;
         this.intentMapper = intentMapper;
+        this.skuMapper = skuMapper;
         this.categoryService = categoryService;
         this.queryService = queryService;
         this.objectMapper = objectMapper;
@@ -73,6 +88,8 @@ public class ProductService {
         p.setCreatedAt(LocalDateTime.now());
         p.setUpdatedAt(LocalDateTime.now());
         productMapper.insert(p);
+        // 发布即落 SKU：没传 skus 时生成默认 SKU P-{productId}
+        applySkus(p, req.skus(), true, req.price());
         return queryService.toSellerProductView(reload(p.getId()));
     }
 
@@ -97,6 +114,7 @@ public class ProductService {
                 .set(Product::getImageUrl, images.isEmpty() ? null : images.get(0))
                 .set(Product::getPrice, req.price())
                 .set(Product::getUpdatedAt, LocalDateTime.now()));
+        applySkus(p, req.skus(), false, req.price());
         return queryService.toSellerProductView(reload(p.getId()));
     }
 
@@ -140,9 +158,7 @@ public class ProductService {
     @Transactional
     public ProductDtos.SellerProductView restock(ProductDtos.RestockRequest req) {
         Product p = lock(req.productId());
-        if (productMapper.addStock(p.getId(), req.quantity()) != 1) {
-            throw new BizException(ErrorCode.CONCURRENT_CONFLICT);
-        }
+        applyStockChange(p, req.quantity(), req.skuNo());
         return queryService.toSellerProductView(reload(p.getId()));
     }
 
@@ -156,9 +172,7 @@ public class ProductService {
         if (p.getStatus() == ProductStatus.TRADING.getCode() && req.delta() < 0) {
             throw new BizException(ErrorCode.CONCURRENT_CONFLICT.getCode(), "交易中不可调减库存");
         }
-        if (productMapper.addStock(p.getId(), req.delta()) != 1) {
-            throw new BizException(ErrorCode.STOCK_BELOW_ZERO);
-        }
+        applyStockChange(p, req.delta(), req.skuNo());
         Product latest = reload(p.getId());
         if (latest.getStock() != null && latest.getStock() == 0
                 && latest.getStatus() == ProductStatus.ON_SALE.getCode()) {
@@ -350,6 +364,337 @@ public class ProductService {
             return objectMapper.writeValueAsString(images);
         } catch (Exception e) {
             throw new BizException(ErrorCode.SYSTEM_ERROR.getCode(), "图库序列化失败");
+        }
+    }
+
+    // ============ SKU（ACP §4.2） ============
+
+    /**
+     * 发布/编辑时同步 SKU。
+     * - skus 为空：publish 生成默认 SKU P-{id}；update 保留原 SKU，单默认 SKU 时同步商品价。
+     * - skus 非空：按 skuNo/spec 匹配已有行，新增或更新；未提交的旧 SKU 置为已下架（status=3），不物理删除。
+     */
+    private void applySkus(Product p, List<ProductDtos.SkuInput> inputs, boolean publish,
+                           BigDecimal fallbackPrice) {
+        List<Sku> existing = skuMapper.selectList(new LambdaQueryWrapper<Sku>()
+                .eq(Sku::getProductId, p.getId())
+                .orderByAsc(Sku::getId));
+
+        if (inputs == null || inputs.isEmpty()) {
+            if (publish || existing.isEmpty()) {
+                insertSku(p.getId(), defaultSkuNo(p.getId()), null, fallbackPrice,
+                        p.getStock() == null ? 0 : p.getStock(), 0);
+            } else if (existing.size() == 1 && isDefaultSku(existing.get(0), p.getId())) {
+                skuMapper.update(null, new LambdaUpdateWrapper<Sku>()
+                        .eq(Sku::getId, existing.get(0).getId())
+                        .set(Sku::getPrice, fallbackPrice)
+                        .set(Sku::getUpdatedAt, LocalDateTime.now()));
+            } else {
+                // 前端从「多种款式」切回「单一款式」时不传 skus：下架原变体，生成默认 SKU，
+                // 库存沿用商品当前汇总库存（前端 update 不改库存，后续走 stock-adjust）
+                int currentStock = p.getStock() == null ? 0 : p.getStock();
+                for (Sku s : existing) {
+                    if (s.getStatus() == null || s.getStatus() != 3) {
+                        skuMapper.update(null, new LambdaUpdateWrapper<Sku>()
+                                .eq(Sku::getId, s.getId())
+                                .set(Sku::getStatus, 3)
+                                .set(Sku::getUpdatedAt, LocalDateTime.now()));
+                    }
+                }
+                insertSku(p.getId(), defaultSkuNo(p.getId()), null, fallbackPrice, currentStock, 0);
+                productMapper.update(null, new LambdaUpdateWrapper<Product>()
+                        .eq(Product::getId, p.getId())
+                        .set(Product::getPrice, fallbackPrice)
+                        .set(Product::getStock, currentStock)
+                        .set(Product::getUpdatedAt, LocalDateTime.now()));
+            }
+            return;
+        }
+
+        Map<String, Sku> byNo = new HashMap<>();
+        Set<String> usedNos = new HashSet<>();
+        for (Sku s : existing) {
+            byNo.put(s.getSkuNo(), s);
+            usedNos.add(s.getSkuNo());
+        }
+        Set<String> kept = new HashSet<>();
+        Set<String> seenSpec = new HashSet<>();
+        Set<String> seenNo = new HashSet<>();
+
+        for (int i = 0; i < inputs.size(); i++) {
+            int row = i + 1;
+            ProductDtos.SkuInput input = inputs.get(i);
+            if (input == null) {
+                throw new BizException(ErrorCode.PARAM_ERROR.getCode(), "第 " + row + " 个 SKU 为空");
+            }
+            Map<String, String> spec = normalizeSpec(input.specJson(), row);
+            String specJson = spec.isEmpty() ? null : writeSpec(spec);
+            if (!seenSpec.add(specJson == null ? "" : specJson)) {
+                throw new BizException(ErrorCode.PARAM_ERROR.getCode(), "第 " + row + " 个 SKU 规格重复");
+            }
+            BigDecimal price = input.price() == null ? fallbackPrice : input.price();
+            if (price == null || price.compareTo(BigDecimal.ZERO) <= 0) {
+                throw new BizException(ErrorCode.PARAM_ERROR.getCode(),
+                        "第 " + row + " 个 SKU 价格必须大于 0");
+            }
+
+            // 编码优先级：编辑回传的 skuNo > 规格码 code > 按 spec 生成哈希
+            String explicitNo = input.skuNo() == null ? null : input.skuNo().trim();
+            String code = input.code() == null ? null : input.code().trim().toUpperCase();
+            if ((explicitNo == null || explicitNo.isEmpty()) && code != null && !code.isEmpty()) {
+                if (!code.matches("[A-Z0-9]{1,20}")) {
+                    throw new BizException(ErrorCode.PARAM_ERROR.getCode(),
+                            "第 " + row + " 个 SKU 代号只能用大写字母或数字，最多 20 位");
+                }
+                explicitNo = defaultSkuNo(p.getId()) + "-" + code;
+            }
+
+            Sku target = null;
+            if (explicitNo != null && !explicitNo.isEmpty()) {
+                String prefix = defaultSkuNo(p.getId());
+                if (!explicitNo.equals(prefix) && !explicitNo.startsWith(prefix + "-")) {
+                    throw new BizException(ErrorCode.PARAM_ERROR.getCode(),
+                            "第 " + row + " 个 SKU 编码不属于当前商品：" + explicitNo);
+                }
+                if (!seenNo.add(explicitNo)) {
+                    throw new BizException(ErrorCode.PARAM_ERROR.getCode(),
+                            "第 " + row + " 个 SKU 编码重复");
+                }
+                usedNos.add(explicitNo);
+                target = byNo.get(explicitNo);
+                if (target == null) {
+                    Sku occupied = skuMapper.selectOne(new LambdaQueryWrapper<Sku>()
+                            .eq(Sku::getSkuNo, explicitNo));
+                    if (occupied != null) {
+                        throw new BizException(ErrorCode.PARAM_ERROR.getCode(),
+                                "SKU 编码已被占用：" + explicitNo);
+                    }
+                }
+            } else {
+                for (Sku s : existing) {
+                    if (!kept.contains(s.getSkuNo()) && sameSpec(s.getSpecJson(), spec)) {
+                        target = s;
+                        break;
+                    }
+                }
+            }
+
+            if (target == null) {
+                String skuNo = explicitNo == null || explicitNo.isEmpty()
+                        ? generateSkuNo(p.getId(), specJson, usedNos)
+                        : explicitNo;
+                usedNos.add(skuNo);
+                int stock = input.stock() == null
+                        ? (publish ? (p.getStock() == null ? 0 : p.getStock()) : 0)
+                        : input.stock();
+                insertSku(p.getId(), skuNo, specJson, price, stock, 0);
+            } else {
+                int stock = input.stock() == null
+                        ? (target.getStock() == null ? 0 : target.getStock())
+                        : input.stock();
+                skuMapper.update(null, new LambdaUpdateWrapper<Sku>()
+                        .eq(Sku::getId, target.getId())
+                        .set(Sku::getSpecJson, specJson)
+                        .set(Sku::getPrice, price)
+                        .set(Sku::getStock, stock)
+                        .set(Sku::getStatus, 0)
+                        .set(Sku::getUpdatedAt, LocalDateTime.now()));
+                kept.add(target.getSkuNo());
+            }
+        }
+
+        // 编辑页未提交的旧 SKU 视为删除：只下架，保留行，避免历史购物车/订单引用断掉
+        for (Sku s : existing) {
+            if (!kept.contains(s.getSkuNo())) {
+                skuMapper.update(null, new LambdaUpdateWrapper<Sku>()
+                        .eq(Sku::getId, s.getId())
+                        .set(Sku::getStatus, 3)
+                        .set(Sku::getUpdatedAt, LocalDateTime.now()));
+            }
+        }
+        syncProductFromSkus(p.getId(), fallbackPrice);
+    }
+
+    private void applyStockChange(Product p, int delta, String skuNo) {
+        List<Sku> skus = skuMapper.selectList(new LambdaQueryWrapper<Sku>()
+                .eq(Sku::getProductId, p.getId())
+                .orderByAsc(Sku::getId));
+        if (skuNo != null && !skuNo.isBlank()) {
+            String targetNo = skuNo.trim();
+            Sku target = skus.stream()
+                    .filter(s -> targetNo.equals(s.getSkuNo()))
+                    .findFirst()
+                    .orElseThrow(() -> new BizException(ErrorCode.NOT_FOUND.getCode(),
+                            "SKU 不存在：" + targetNo));
+            adjustSkuStock(target.getId(), delta);
+            syncProductStock(p.getId());
+            return;
+        }
+        if (skus.size() > 1) {
+            throw new BizException(ErrorCode.PARAM_ERROR.getCode(), "该商品有多个规格，请传 skuNo");
+        }
+        if (skus.size() == 1) {
+            adjustSkuStock(skus.get(0).getId(), delta);
+            syncProductStock(p.getId());
+            return;
+        }
+        // 历史商品还没有 SKU 行：先按旧流程改 product.stock，再补默认 SKU
+        if (productMapper.addStock(p.getId(), delta) != 1) {
+            if (delta < 0) {
+                throw new BizException(ErrorCode.STOCK_BELOW_ZERO);
+            }
+            throw new BizException(ErrorCode.CONCURRENT_CONFLICT);
+        }
+        Product latest = reload(p.getId());
+        insertSku(p.getId(), defaultSkuNo(p.getId()), null, latest.getPrice(),
+                latest.getStock() == null ? 0 : latest.getStock(), 0);
+    }
+
+    private void adjustSkuStock(Long skuId, int delta) {
+        if (skuMapper.addStock(skuId, delta) != 1) {
+            if (delta < 0) {
+                throw new BizException(ErrorCode.STOCK_BELOW_ZERO);
+            }
+            throw new BizException(ErrorCode.CONCURRENT_CONFLICT);
+        }
+    }
+
+    /** product.stock 作为 SKU 库存汇总镜像，供 Web 列表/旧流程展示。 */
+    private void syncProductStock(Long productId) {
+        List<Sku> skus = skuMapper.selectList(new LambdaQueryWrapper<Sku>()
+                .eq(Sku::getProductId, productId));
+        int stock = skus.stream()
+                .filter(s -> s.getStatus() == null || s.getStatus() != 3)
+                .mapToInt(s -> s.getStock() == null ? 0 : s.getStock())
+                .sum();
+        productMapper.update(null, new LambdaUpdateWrapper<Product>()
+                .eq(Product::getId, productId)
+                .set(Product::getStock, stock)
+                .set(Product::getUpdatedAt, LocalDateTime.now()));
+    }
+
+    /** 商品展示价取在售 SKU 最低价，库存取在售 SKU 汇总。 */
+    private void syncProductFromSkus(Long productId, BigDecimal fallbackPrice) {
+        List<Sku> active = skuMapper.selectList(new LambdaQueryWrapper<Sku>()
+                .eq(Sku::getProductId, productId)
+                .ne(Sku::getStatus, 3));
+        if (active.isEmpty()) {
+            return;
+        }
+        BigDecimal min = active.stream()
+                .map(Sku::getPrice)
+                .filter(Objects::nonNull)
+                .min(BigDecimal::compareTo)
+                .orElse(fallbackPrice);
+        int stock = active.stream()
+                .mapToInt(s -> s.getStock() == null ? 0 : s.getStock())
+                .sum();
+        productMapper.update(null, new LambdaUpdateWrapper<Product>()
+                .eq(Product::getId, productId)
+                .set(Product::getPrice, min)
+                .set(Product::getStock, stock)
+                .set(Product::getUpdatedAt, LocalDateTime.now()));
+    }
+
+    private void insertSku(Long productId, String skuNo, String specJson,
+                           BigDecimal price, int stock, int status) {
+        Sku sku = new Sku();
+        sku.setProductId(productId);
+        sku.setSkuNo(skuNo);
+        sku.setSpecJson(specJson);
+        sku.setPrice(price);
+        sku.setStock(stock);
+        sku.setStatus(status);
+        sku.setCreatedAt(LocalDateTime.now());
+        sku.setUpdatedAt(LocalDateTime.now());
+        skuMapper.insert(sku);
+    }
+
+    private Map<String, String> normalizeSpec(Map<String, String> spec, int row) {
+        if (spec == null || spec.isEmpty()) {
+            return Map.of();
+        }
+        if (spec.size() > 10) {
+            throw new BizException(ErrorCode.PARAM_ERROR.getCode(),
+                    "第 " + row + " 个 SKU 规格项不能超过 10 个");
+        }
+        Map<String, String> normalized = new java.util.TreeMap<>();
+        for (Map.Entry<String, String> entry : spec.entrySet()) {
+            String key = entry.getKey() == null ? "" : entry.getKey().trim();
+            String value = entry.getValue() == null ? "" : entry.getValue().trim();
+            if (key.isEmpty() || value.isEmpty()) {
+                throw new BizException(ErrorCode.PARAM_ERROR.getCode(),
+                        "第 " + row + " 个 SKU 的规格键和值都不能为空");
+            }
+            if (key.length() > 20 || value.length() > 50) {
+                throw new BizException(ErrorCode.PARAM_ERROR.getCode(),
+                        "第 " + row + " 个 SKU 的规格过长");
+            }
+            normalized.put(key, value);
+        }
+        return normalized;
+    }
+
+    private boolean sameSpec(String specJson, Map<String, String> spec) {
+        if (spec == null || spec.isEmpty()) {
+            return specJson == null || specJson.isBlank();
+        }
+        if (specJson == null || specJson.isBlank()) {
+            return false;
+        }
+        try {
+            Map<String, String> saved = objectMapper.readValue(specJson,
+                    new TypeReference<Map<String, String>>() {
+                    });
+            return saved.equals(spec);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private String writeSpec(Map<String, String> spec) {
+        try {
+            return objectMapper.writeValueAsString(spec);
+        } catch (Exception e) {
+            throw new BizException(ErrorCode.SYSTEM_ERROR.getCode(), "规格序列化失败");
+        }
+    }
+
+    private String defaultSkuNo(Long productId) {
+        return "P-" + productId;
+    }
+
+    private boolean isDefaultSku(Sku sku, Long productId) {
+        return defaultSkuNo(productId).equals(sku.getSkuNo());
+    }
+
+    /** 变体编码：P-{productId}-{spec JSON SHA-256 前 8 位大写}，冲突时追加序号。 */
+    private String generateSkuNo(Long productId, String specJson, Set<String> used) {
+        String base = defaultSkuNo(productId);
+        if (specJson == null || specJson.isBlank()) {
+            return base;
+        }
+        String hash = sha256(specJson).substring(0, 8).toUpperCase();
+        String candidate = base + "-" + hash;
+        int suffix = 2;
+        while (used.contains(candidate)) {
+            // 不追加连字符：前端把 skuNo 第三段之后整体当规格码，只允许大写字母/数字
+            candidate = base + "-" + hash + suffix++;
+        }
+        return candidate;
+    }
+
+    private String sha256(String value) {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256")
+                    .digest(value.getBytes(StandardCharsets.UTF_8));
+            StringBuilder hex = new StringBuilder(digest.length * 2);
+            for (byte b : digest) {
+                hex.append(String.format("%02x", b));
+            }
+            return hex.toString();
+        } catch (Exception e) {
+            throw new BizException(ErrorCode.SYSTEM_ERROR.getCode(), "SKU 编码生成失败");
         }
     }
 }

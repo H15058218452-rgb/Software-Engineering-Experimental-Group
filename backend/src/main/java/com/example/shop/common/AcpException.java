@@ -47,6 +47,18 @@ public class AcpException extends RuntimeException {
                 message, null);
     }
 
+    /** 结算会话不存在（ACP Checkout A3-3） */
+    public static AcpException sessionNotFound(String message) {
+        return new AcpException(HttpStatus.NOT_FOUND, "invalid_request", "SESSION_NOT_FOUND",
+                message, null);
+    }
+
+    /** 库存不足（A3-5）：param 指向具体行数量字段，如 $.line_items[0].quantity */
+    public static AcpException stockNotEnough(String message, String param) {
+        return new AcpException(HttpStatus.CONFLICT, "invalid_request", "STOCK_NOT_ENOUGH",
+                message, param);
+    }
+
     public static AcpException internalError(String message) {
         return new AcpException(HttpStatus.INTERNAL_SERVER_ERROR, "processing_error", "INTERNAL_ERROR",
                 message, null);

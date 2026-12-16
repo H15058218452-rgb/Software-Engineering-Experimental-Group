@@ -42,7 +42,7 @@
               <template #default="{ row }">
                 <!-- statusText 由后端下发，直接展示，不自己映射 -->
                 <el-tag :type="afterSaleStatusTagType(row.status)">
-                  {{ afterSaleStatusText(row.status, row.statusText) }}
+                  {{ afterSaleStatusTextForBuyer(row.status, row.statusText) }}
                 </el-tag>
               </template>
             </el-table-column>
@@ -88,7 +88,7 @@ import { getMyAfterSaleList } from '@/api/buyer'
 import { formatTime } from '@/utils/format'
 import {
   AFTER_SALE_STATUS_OPTIONS,
-  afterSaleStatusText,
+  afterSaleStatusTextForBuyer,
   afterSaleStatusTagType
 } from '@/constants/afterSaleStatus'
 import BuyerHeader from '@/components/BuyerHeader.vue'

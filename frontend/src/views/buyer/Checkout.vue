@@ -93,6 +93,10 @@
             <span class="total-label">应付金额</span>
             <span class="total-price">{{ formatMoney(totalAmount) }}</span>
           </div>
+          <!-- 迭代5 A2-5：这串 cart_id 是智能体读取同一批商品的凭据，展示出来便于联调核对 -->
+          <p v-if="acpCartId" class="cart-id-tip">
+            购物车编号 {{ acpCartId }} · 智能体凭此编号读到同一批商品
+          </p>
           <p class="amount-tip">订单金额 = 商品快照单价 × 数量之和，无运费、无优惠</p>
         </section>
 
@@ -169,7 +173,7 @@ import { ElMessage } from 'element-plus'
 import { Select } from '@element-plus/icons-vue'
 import { getCartList, getAddressList, createAddress, checkoutCart } from '@/api/buyer'
 import { formatMoney } from '@/utils/format'
-import { STORAGE_KEYS } from '@/constants/storageKeys'
+import { readCheckoutSelection, clearCheckoutSelection } from '@/utils/cartSession'
 import BuyerHeader from '@/components/BuyerHeader.vue'
 
 const router = useRouter()
@@ -179,6 +183,8 @@ const MAX_ADDRESS = 10
 const loading = ref(true)
 const submitting = ref(false)
 const items = ref([])
+// 迭代5 A2-5：本次结算对应的 ACP cart_id（购物车页持久化，智能体凭它读同一批 line_items）
+const acpCartId = ref('')
 const addressList = ref([])
 const selectedAddressId = ref('')
 const productIds = ref([])
@@ -222,34 +228,30 @@ function onImgError(e) {
 
 /* ---------------- 数据加载 ---------------- */
 
-// 从购物车带过来的勾选商品ID（刷新时仍可恢复）
-function readPendingSelection() {
-  try {
-    const raw = sessionStorage.getItem(STORAGE_KEYS.PENDING_CHECKOUT)
-    if (!raw) return []
-    const parsed = JSON.parse(raw)
-    return Array.isArray(parsed?.productIds) ? parsed.productIds.map(String) : []
-  } catch (e) {
-    return []
-  }
-}
-
+// 结算范围 = 购物车勾选态（服务端 cart.selected，购物车页勾选时已落库）。
+// 前端不再用 query / sessionStorage 传商品列表，只从 localStorage 恢复 acpCartId。
 function clearPendingSelection() {
-  sessionStorage.removeItem(STORAGE_KEYS.PENDING_CHECKOUT)
+  clearCheckoutSelection()
 }
 
 async function loadData() {
   loading.value = true
   try {
-    productIds.value = readPendingSelection()
-
     const [cartRes, addrRes] = await Promise.all([getCartList(), getAddressList()])
     const cartItems = cartRes?.list || []
+    // 优先用存储里的 cart_id（购物车页写入），后端未给时退化为响应自带的 acpCartId
+    acpCartId.value = readCheckoutSelection().cartId || cartRes?.acpCartId || ''
 
-    // 只保留本次勾选的商品
-    items.value = productIds.value.length
-      ? cartItems.filter(i => productIds.value.includes(String(i.productId)))
-      : []
+    // 只结算勾选项；可用性由后端 available 判定，已下架的行勾选会被后端拒绝
+    const chosen = cartItems.filter(i => !!i.selected && i.available !== false)
+    items.value = chosen
+    productIds.value = chosen.map(i => String(i.productId))
+
+    if (!chosen.length) {
+      ElMessage.warning('购物车没有可结算的勾选商品，请先勾选后再结算')
+      router.replace('/buyer/cart')
+      return
+    }
 
     addressList.value = addrRes?.list || []
     // 默认带入默认地址；没有默认地址时取第一条
@@ -441,6 +443,7 @@ onMounted(loadData)
 .total-label { font-size: 14px; color: #666; }
 .total-price { font-size: 24px; color: #e60012; font-weight: bold; }
 .amount-tip { text-align: right; font-size: 12px; color: #999; margin-top: 6px; }
+.cart-id-tip { text-align: right; font-size: 12px; color: #b0b0b0; margin-top: 6px; word-break: break-all; }
 
 /* 提交栏 */
 .submit-bar {

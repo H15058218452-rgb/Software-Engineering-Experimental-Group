@@ -18,6 +18,7 @@ import com.example.shop.mapper.LogisticsMapper;
 import com.example.shop.mapper.OrderItemMapper;
 import com.example.shop.mapper.OrderMapper;
 import com.example.shop.mapper.ProductMapper;
+import com.example.shop.mapper.SkuMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -61,15 +62,17 @@ public class OrderService {
     private final ProductMapper productMapper;
     private final LogisticsMapper logisticsMapper;
     private final PaymentService paymentService;
+    private final SkuMapper skuMapper;
 
     public OrderService(OrderMapper orderMapper, OrderItemMapper orderItemMapper,
                         ProductMapper productMapper, LogisticsMapper logisticsMapper,
-                        PaymentService paymentService) {
+                        PaymentService paymentService, SkuMapper skuMapper) {
         this.orderMapper = orderMapper;
         this.orderItemMapper = orderItemMapper;
         this.productMapper = productMapper;
         this.logisticsMapper = logisticsMapper;
         this.paymentService = paymentService;
+        this.skuMapper = skuMapper;
     }
 
     // ============ 下单 ============
@@ -494,11 +497,25 @@ public class OrderService {
                 || status == OrderStatus.READY.getCode();
     }
 
-    /** 按明细回补可售库存；库存从 0 回补时把因售罄下架的商品恢复在售。 */
+    /**
+     * 按明细回补可售库存；库存从 0 回补时把因售罄下架的商品恢复在售。
+     * ACP 结算下单扣的是 sku.stock（order_item.sku_no 非空），回补必须回到同一 SKU，
+     * 再重算 product.stock 汇总镜像，否则取消/超时后商品维度与 SKU 维度会对不上。
+     */
     private void restoreStock(Order order) {
+        Map<Long, Boolean> skuProducts = new LinkedHashMap<>();
         for (OrderItem item : orderItemMapper.selectByOrderId(order.getId())) {
+            if (item.getSkuNo() != null && !item.getSkuNo().isBlank()) {
+                skuMapper.restoreStock(item.getSkuNo(), item.getQuantity());
+                skuProducts.put(item.getProductId(), Boolean.TRUE);
+                continue;
+            }
             productMapper.restoreStock(item.getProductId(), item.getQuantity());
             productMapper.restoreOnSaleIfSoldOut(item.getProductId());
+        }
+        for (Long productId : skuProducts.keySet()) {
+            productMapper.syncStockFromSkus(productId);
+            productMapper.restoreOnSaleIfSoldOut(productId);
         }
     }
 
@@ -602,6 +619,8 @@ public class OrderService {
                 TimeUtil.format(order.getCreatedAt()),
                 TimeUtil.format(order.getPayDeadline()),
                 TimeUtil.format(order.getPaidAt()),
+                order.getCheckoutSessionId(),
+                order.getCheckoutSessionId() == null ? "WEB" : "ACP",
                 itemViews);
     }
 

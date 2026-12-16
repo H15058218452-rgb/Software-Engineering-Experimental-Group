@@ -24,7 +24,13 @@ function adaptCartItem(i) {
     quantity: Number(i.quantity),
     subtotal: i.subtotal,
     available: i.available !== false,
-    statusText: i.productStatusText
+    statusText: i.productStatusText,
+    // 勾选态来自服务端 cart.selected；后端给的是 0/1，也可能给布尔，两种都认
+    selected: i.selected === undefined || i.selected === null
+      ? undefined
+      : !!(i.selected === true || Number(i.selected) === 1),
+    // 行级 acpCartId：顶层缺失时用它兜底，保证 cart_id 一定能拿到
+    acpCartId: i.acpCartId || ''
   }
 }
 
@@ -34,6 +40,9 @@ function adaptCartList(res) {
     total: res?.itemCount ?? items.length,
     // 后端 selectedAmount = 已勾选项合计，口径与页面一致
     totalAmount: res?.selectedAmount ?? '0.00',
+    // 之前漏了这个字段，导致购物车页 acpCartId 永远为空、A2-5 的
+    //「前端只持久化 cart_id」实际没生效
+    acpCartId: res?.acpCartId || items.find(i => i.acpCartId)?.acpCartId || '',
     list: items.map(adaptCartItem)
   }
 }
@@ -122,6 +131,21 @@ export function getCartList() {
 export function updateCartQuantity(productId, quantity) {
   return request.put(`/buyer/cart/${encodeURIComponent(productId)}`, {
     quantity: Number(quantity)
+  })
+}
+
+/**
+ * 勾选状态落库（迭代5 A2-5）。
+ *
+ * 后端 cart 表本来就有 selected 列、PUT 也支持 selected，之前前端把勾选当成纯本地状态，
+ * 导致跳结算页要靠 ?ids= 传递、刷新就丢。改为落库后：
+ *   - 结算页直接读服务端 selected，前端不需要再传任何商品列表
+ *   - 换设备/刷新后勾选态仍在
+ *   - 后端 update 内部会顺带刷新 ACP 车，与智能体看到的一致
+ */
+export function updateCartSelected(productId, selected) {
+  return request.put(`/buyer/cart/${encodeURIComponent(productId)}`, {
+    selected: selected ? 1 : 0
   })
 }
 
@@ -342,6 +366,34 @@ export function getMyAfterSaleList(params = {}) {
 // 售后单详情：买家只能看自己的（40967）
 export function getAfterSaleDetail(afterSaleNo) {
   return request.get(`/after-sale/${encodeURIComponent(afterSaleNo)}`)
+}
+
+/**
+ * 拉取某个订单关联的全部售后单。
+ *
+ * 背景：GET /api/order/{orderNo} 的返回体里没有 afterSales 字段（后端 OrderView 不含售后），
+ * 前端若直接用 order.afterSales 判断「是否已有进行中的售后」，会永远判定为「没有」，
+ * 导致订单详情一直显示「申请售后」、申请页的拦截提示与 3 次上限全部失效。
+ * 所以这里改用「我的售后」列表接口按订单号过滤：逐页拉取直到取完或到上限。
+ */
+export async function getOrderAfterSaleList(orderNo, { size = 100, maxPages = 10 } = {}) {
+  const target = String(orderNo)
+  const all = []
+  for (let page = 1; page <= maxPages; page += 1) {
+    let res
+    try {
+      res = await getMyAfterSaleList({ page, size })
+    } catch (e) {
+      // 售后列表拉取失败不阻断订单详情，但要让调用方知道判定不完整
+      if (page === 1) throw e
+      break
+    }
+    const list = res?.list || []
+    all.push(...list)
+    const total = Number(res?.total || 0)
+    if (list.length < size || all.length >= total) break
+  }
+  return all.filter(a => String(a.orderNo) === target)
 }
 
 // 客户撤销售后：仅「待处理」可撤销（40966），撤销后不可恢复

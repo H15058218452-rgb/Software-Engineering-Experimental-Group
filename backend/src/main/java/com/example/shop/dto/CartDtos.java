@@ -23,16 +23,20 @@ public interface CartDtos {
             Integer selected) {
     }
 
-    /** 购物车行：含商品快照信息，available 表示当前是否可下单 */
+    /**
+     * 购物车行：含商品快照信息，available 表示当前是否可下单。
+     * acpCartId 是 Web 车对应的 ACP cart_id（cart_ 开头），前端只需持久化它，
+     * 智能体用 GET /carts/{acpCartId} 读取同一批商品行。
+     */
     record CartItem(Long cartId, Long productId, String productName, String imageUrl,
                     BigDecimal price, Integer stock, Integer quantity, Boolean selected,
                     BigDecimal subtotal, Integer productStatus, String productStatusText,
-                    Boolean available) {
+                    Boolean available, String acpCartId) {
     }
 
     /** 购物车列表：合计只统计已勾选项 */
     record CartListResponse(List<CartItem> items, Integer itemCount, Integer totalQuantity,
-                            BigDecimal selectedAmount, Integer selectedCount) {
+                            BigDecimal selectedAmount, Integer selectedCount, String acpCartId) {
     }
 
     /** 购物车转收藏：productIds 为空时默认取已勾选的商品 */

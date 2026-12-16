@@ -44,8 +44,12 @@
             :class="{ 'row-off': !item.available }"
           >
             <span class="col-check">
-              <!-- 已下架商品禁用勾选，结算时不可提交 -->
-              <el-checkbox v-model="item.checked" :disabled="!item.available" />
+              <!-- 已下架商品禁用勾选，结算时不可提交；勾选态写回服务端（cart.selected） -->
+              <el-checkbox
+                v-model="item.checked"
+                :disabled="!item.available"
+                @change="handleCheckChange(item)"
+              />
             </span>
 
             <span class="col-goods">
@@ -118,11 +122,12 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   getCartList,
   updateCartQuantity,
+  updateCartSelected,
   removeCartItem,
   cartToFavorite
 } from '@/api/buyer'
 import { formatMoney } from '@/utils/format'
-import { STORAGE_KEYS } from '@/constants/storageKeys'
+import { saveCheckoutSelection } from '@/utils/cartSession'
 import BuyerHeader from '@/components/BuyerHeader.vue'
 
 const router = useRouter()
@@ -130,6 +135,8 @@ const router = useRouter()
 const loading = ref(false)
 const converting = ref(false)
 const cartList = ref([])
+// 迭代5 A2-5：Web 车对应的 ACP cart_id（cart_ 开头），结算时只持久化它
+const acpCartId = ref('')
 
 // 已勾选且在售的条目（已下架不可勾选，天然被排除）
 const checkedList = computed(() => cartList.value.filter(item => item.checked && item.available))
@@ -165,10 +172,15 @@ async function loadCart() {
   try {
     const res = await getCartList()
     const list = res?.list || []
+    // acpCartId 可能在响应顶层，也可能挂在每行上（后端两种都给，这里都兜住）
+    acpCartId.value = res?.acpCartId || list[0]?.acpCartId || ''
     cartList.value = list.map(item => ({
       ...item,
-      // 默认勾选在售商品，已下架不勾选
-      checked: !!item.available,
+      // 勾选态以服务端 cart.selected 为准（后端一直有这个字段，之前前端没用）；
+      // 老数据 selected 可能缺失，退化按「在售即可勾选」
+      checked: item.selected === undefined || item.selected === null
+        ? !!item.available
+        : !!item.selected,
       subtotal: item.subtotal ?? (Number(item.price || 0) * Number(item.quantity || 0)).toFixed(2)
     }))
   } catch (e) {
@@ -189,6 +201,17 @@ async function handleQuantityChange(item) {
   } catch (e) {
     ElMessage.error(e.message || '修改数量失败')
     await loadCart()
+  }
+}
+
+// 勾选变化：写回服务端，失败回滚 UI（避免页面显示"已选"但后端没记住）
+async function handleCheckChange(item) {
+  const target = !!item.checked
+  try {
+    await updateCartSelected(item.productId, target)
+  } catch (e) {
+    item.checked = !target
+    ElMessage.error(e.message || '更新勾选状态失败')
   }
 }
 
@@ -233,16 +256,13 @@ async function handleToFavorite() {
   }
 }
 
-// 结算（C.2-02）：先跳「确认订单」页选收货地址，再在下单页完成库存校验 + 建单
-// 勾选的商品ID通过 sessionStorage 传递，刷新下单页也不会丢
+// 结算（C.2-02 / A2-5）：先跳「确认订单」页选收货地址，再完成库存校验 + 建单
+// 前端只持久化 acpCartId；勾选态已经在服务端 cart.selected 里，不再随 query 传商品列表
 function handleCheckout() {
   const ids = checkedList.value.map(item => item.productId)
   if (ids.length === 0) return ElMessage.warning('请先勾选要结算的商品')
 
-  sessionStorage.setItem(
-    STORAGE_KEYS.PENDING_CHECKOUT,
-    JSON.stringify({ productIds: ids })
-  )
+  saveCheckoutSelection({ cartId: acpCartId.value })
   router.push('/buyer/checkout')
 }
 

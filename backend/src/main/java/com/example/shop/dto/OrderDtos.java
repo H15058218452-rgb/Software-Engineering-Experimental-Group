@@ -17,10 +17,14 @@ public interface OrderDtos {
     record ItemView(String productId, String name, String price, Integer quantity, String subtotal) {
     }
 
-    /** 订单视图：expireAt 为待支付倒计时截止时间（C 阶段新增），已支付后为 null 也不用清空。 */
+    /**
+     * 订单视图：expireAt 为待支付倒计时截止时间（C 阶段新增），已支付后为 null 也不用清空。
+     * checkoutSessionId / source 供前端标识「Agent 生成」：ACP 结算下单为非 null 且 source=ACP，
+     * 站内下单二者分别为 null / WEB。
+     */
     record OrderView(String orderNo, Integer status, String statusText, String finalResult,
                      String totalAmount, Integer itemCount, String createdAt, String expireAt,
-                     String paidAt, List<ItemView> items) {
+                     String paidAt, String checkoutSessionId, String source, List<ItemView> items) {
     }
 
     record OrderPage(List<OrderView> list, Long total, Integer page, Integer size) {

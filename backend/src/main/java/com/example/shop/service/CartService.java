@@ -34,11 +34,14 @@ public class CartService {
     private final CartMapper cartMapper;
     private final FavoriteMapper favoriteMapper;
     private final ProductMapper productMapper;
+    private final AcpCartSyncService acpCartSyncService;
 
-    public CartService(CartMapper cartMapper, FavoriteMapper favoriteMapper, ProductMapper productMapper) {
+    public CartService(CartMapper cartMapper, FavoriteMapper favoriteMapper, ProductMapper productMapper,
+                       AcpCartSyncService acpCartSyncService) {
         this.cartMapper = cartMapper;
         this.favoriteMapper = favoriteMapper;
         this.productMapper = productMapper;
+        this.acpCartSyncService = acpCartSyncService;
     }
 
     /** 加入购物车：同一商品已存在时累加数量，累加后不得超过库存 */
@@ -66,7 +69,9 @@ public class CartService {
             cart.setUpdatedAt(LocalDateTime.now());
             cartMapper.updateById(cart);
         }
-        return toItem(cart, p);
+        // A2-5：Web 加购同步到 ACP 车，响应带上 cart_id 供智能体读取
+        String acpCartId = acpCartSyncService.sync(buyerId);
+        return toItem(cart, p, acpCartId);
     }
 
     /** 修改数量或勾选状态，至少要传一项 */
@@ -92,7 +97,8 @@ public class CartService {
         }
         cart.setUpdatedAt(LocalDateTime.now());
         cartMapper.updateById(cart);
-        return toItem(cart, p);
+        String acpCartId = acpCartSyncService.sync(buyerId);
+        return toItem(cart, p, acpCartId);
     }
 
     @Transactional
@@ -103,6 +109,7 @@ public class CartService {
         if (rows == 0) {
             throw new BizException(ErrorCode.NOT_FOUND.getCode(), "购物车中没有该商品");
         }
+        acpCartSyncService.sync(buyerId);
     }
 
     /** 购物车列表：合计金额只统计已勾选项 */
@@ -112,8 +119,11 @@ public class CartService {
                 .orderByDesc(Cart::getCreatedAt)
                 .orderByDesc(Cart::getId));
         Map<Long, Product> products = loadProducts(rows);
+        String acpCartId = rows.isEmpty()
+                ? acpCartSyncService.findCartId(buyerId)
+                : acpCartSyncService.sync(buyerId);
         List<CartDtos.CartItem> items = rows.stream()
-                .map(c -> toItem(c, products.get(c.getProductId())))
+                .map(c -> toItem(c, products.get(c.getProductId()), acpCartId))
                 .toList();
         int totalQuantity = items.stream().mapToInt(i -> i.quantity() == null ? 0 : i.quantity()).sum();
         int selectedCount = 0;
@@ -126,7 +136,8 @@ public class CartService {
                 }
             }
         }
-        return new CartDtos.CartListResponse(items, items.size(), totalQuantity, selectedAmount, selectedCount);
+        return new CartDtos.CartListResponse(items, items.size(), totalQuantity,
+                selectedAmount, selectedCount, acpCartId);
     }
 
     /**
@@ -157,6 +168,7 @@ public class CartService {
             }
             cartMapper.deleteById(row.getId());
         }
+        acpCartSyncService.sync(buyerId);
         return new CartDtos.ToFavoriteResponse(moved, skipped);
     }
 
@@ -245,7 +257,7 @@ public class CartService {
                 .collect(Collectors.toMap(Product::getId, p -> p, (a, b) -> a));
     }
 
-    private CartDtos.CartItem toItem(Cart c, Product p) {
+    private CartDtos.CartItem toItem(Cart c, Product p, String acpCartId) {
         Integer status = p == null ? null : p.getStatus();
         boolean available = status != null && status == ProductStatus.ON_SALE.getCode()
                 && p.getStock() != null && p.getStock() > 0;
@@ -265,6 +277,7 @@ public class CartService {
                 subtotal,
                 status,
                 ProductStatus.textOf(status),
-                available);
+                available,
+                acpCartId);
     }
 }

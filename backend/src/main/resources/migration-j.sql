@@ -49,14 +49,25 @@ CREATE TABLE IF NOT EXISTS acp_cart (
     id          VARCHAR(40) NOT NULL COMMENT '购物车ID，cart_ 开头',
     status      VARCHAR(16) NOT NULL DEFAULT 'active' COMMENT 'active / canceled',
     currency    CHAR(3)     NOT NULL DEFAULT 'CNY' COMMENT 'ISO 4217 货币',
-    buyer_id    VARCHAR(64) NULL COMMENT '智能体传入的买家标识，可空',
+    buyer_id    VARCHAR(64) NULL COMMENT '买家标识：Web 同步时为 buyerId，ACP 建车时为智能体传入值',
     buyer_name  VARCHAR(64) NULL COMMENT '买家名称，可空',
     expires_at  DATETIME(3) NOT NULL COMMENT '过期时间：创建时间 + 7 天',
     created_at  DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
     updated_at  DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
     PRIMARY KEY (id),
-    KEY idx_acp_cart_expires (expires_at)
+    KEY idx_acp_cart_expires (expires_at),
+    KEY idx_acp_cart_buyer (buyer_id, status, expires_at)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = 'ACP 购物车头表（TTL 7 天）';
+
+-- 已存在的 acp_cart 表补买家索引（A2-5：Web 加购后按 buyer_id 找车）
+SET @ddl = (SELECT IF(COUNT(*) = 0,
+        'ALTER TABLE acp_cart ADD INDEX idx_acp_cart_buyer (buyer_id, status, expires_at)',
+        'DO 0')
+    FROM information_schema.STATISTICS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'acp_cart' AND INDEX_NAME = 'idx_acp_cart_buyer');
+PREPARE stmt FROM @ddl;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
 
 -- ---------- 3. ACP 购物车行表：同一购物车同一 SKU 仅一条 ----------
 CREATE TABLE IF NOT EXISTS acp_cart_item (

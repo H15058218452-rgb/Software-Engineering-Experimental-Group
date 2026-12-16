@@ -51,4 +51,13 @@ public interface ProductMapper extends BaseMapper<Product> {
     @Update("UPDATE product SET status = 0, off_shelf_reason = NULL, off_shelf_at = NULL, updated_at = NOW(3) "
             + "WHERE id = #{id} AND status = 3 AND off_shelf_reason = 'SOLD_OUT' AND stock > 0")
     int restoreOnSaleIfSoldOut(@Param("id") Long id);
+
+    /**
+     * product.stock 作为 SKU 库存汇总镜像（迭代 5）：SKU 扣减后重算，供 Web 端列表与旧下单流程使用，
+     * 避免 ACP 成交后站点仍显示旧库存。
+     */
+    @Update("UPDATE product p SET p.stock = "
+            + "(SELECT COALESCE(SUM(s.stock), 0) FROM sku s WHERE s.product_id = p.id), "
+            + "p.updated_at = NOW(3) WHERE p.id = #{id}")
+    int syncStockFromSkus(@Param("id") Long id);
 }
