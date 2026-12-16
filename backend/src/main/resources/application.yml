@@ -51,7 +51,11 @@ acp:
   api-key: ${ACP_API_KEY:sk-acp-group6-demo}
   api-version: ${ACP_API_VERSION:2026-11-19}
   public-base-url: ${ACP_PUBLIC_BASE_URL:http://localhost:8080}
+  # 买家端页面地址（前端），用于 checkout 的 order.permalink_url；后端无 /orders 页面路由
+  web-base-url: ${ACP_WEB_BASE_URL:http://localhost:5173}
   cart-ttl-days: 7
+  # 结算会话有效期（小时）：过期后读取返回 404 SESSION_NOT_FOUND
+  checkout-ttl-hours: 24
 
 springdoc:
   swagger-ui:

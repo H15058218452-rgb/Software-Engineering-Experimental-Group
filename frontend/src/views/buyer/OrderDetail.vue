@@ -25,6 +25,8 @@
             <el-tag :type="orderStatusTagType(order.status)" effect="dark" size="large">
               {{ order.statusText || ORDER_STATUS_TEXT[order.status] || '-' }}
             </el-tag>
+            <!-- 迭代5 A3-7：智能体生成的订单，后端给出 source 后才显示 -->
+            <el-tag v-if="isAgentOrder(order)" type="warning" effect="plain">Agent 生成</el-tag>
             <div class="status-text">
               <p class="status-title">{{ statusHint.title }}</p>
               <p class="status-sub">{{ statusHint.sub }}</p>
@@ -32,8 +34,8 @@
           </div>
 
           <div class="status-right">
-            <!-- 待支付：展示 expireAt 倒计时 -->
-            <div v-if="isPendingPay" class="countdown">
+            <!-- 待支付：展示 expireAt 倒计时（ACP 单暂未下发 expireAt，无则不显示，避免 00:00:00） -->
+            <div v-if="isPendingPay && order.expireAt" class="countdown">
               <span class="cd-label">支付剩余</span>
               <span class="cd-value">{{ countdownText }}</span>
             </div>
@@ -122,13 +124,14 @@
             <span class="col-subtotal">{{ formatMoney(item.subtotal) }}</span>
             <span class="col-op">
               <template v-if="canApplyAfterSale(order.status)">
+                <!-- 有进行中的售后：入口按状态说清买家下一步要做什么 -->
                 <el-button
                   v-if="ongoingAfterSaleOf(item.productId)"
                   link
-                  type="info"
+                  :type="ongoingAfterSaleOf(item.productId).status === AFTER_SALE_STATUS.WAIT_RETURN ? 'warning' : 'info'"
                   @click="goAfterSaleDetail(ongoingAfterSaleOf(item.productId).afterSaleNo)"
                 >
-                  售后处理中
+                  {{ afterSaleEntryText(ongoingAfterSaleOf(item.productId)) }}
                 </el-button>
                 <el-button v-else link type="danger" @click="goApply(item)">
                   申请售后
@@ -150,6 +153,13 @@
           <h3 class="card-title">支付信息</h3>
           <div class="info-grid">
             <div class="info-row"><span>订单号</span><span>{{ order.orderNo }}</span></div>
+            <!-- 迭代5 A3-7：智能体经 ACP complete 生成的订单，标出来源与结算会话 -->
+            <div v-if="isAgentOrder(order)" class="info-row">
+              <span>订单来源</span><span>智能体（ACP）生成</span>
+            </div>
+            <div v-if="agentSessionId(order)" class="info-row">
+              <span>结算会话</span><span>{{ agentSessionId(order) }}</span>
+            </div>
             <div class="info-row"><span>下单时间</span><span>{{ formatTime(order.createdAt) }}</span></div>
             <div class="info-row">
               <span>支付渠道</span>
@@ -164,6 +174,15 @@
             </div>
             <div v-if="order.cancelReason" class="info-row">
               <span>取消原因</span><span>{{ order.cancelReason }}</span>
+            </div>
+            <!-- 迭代5 A3-7：ACP complete 返回的 permalink，点击回到本页（/orders/:orderNo 已接住） -->
+            <div v-if="permalinkPath(order)" class="info-row">
+              <span>智能体链接</span>
+              <span>
+                <el-link type="primary" :href="permalinkPath(order)" target="_blank" rel="noopener">
+                  {{ permalinkPath(order) }}
+                </el-link>
+              </span>
             </div>
             <div v-if="order.refundAmount" class="info-row">
               <span>退款信息</span>
@@ -192,10 +211,13 @@
               <div class="as-main">
                 <span class="as-title">{{ as.title }}</span>
                 <span class="as-product">{{ as.productName }} × {{ as.quantity }}</span>
+                <span v-if="as.status === AFTER_SALE_STATUS.WAIT_RETURN" class="as-hint">
+                  商家已同意退货，请将商品寄回，商家确认收货后退款
+                </span>
               </div>
               <div class="as-right">
                 <el-tag size="small" :type="afterSaleStatusTagType(as.status)">
-                  {{ afterSaleStatusText(as.status, as.statusText) }}
+                  {{ afterSaleStatusTextForBuyer(as.status, as.statusText) }}
                 </el-tag>
                 <span class="as-time">{{ formatTime(as.createdAt) }}</span>
               </div>
@@ -244,7 +266,7 @@
 import { ref, computed, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { getOrderDetail, getLogistics, cancelOrder, receiveOrder, PAY_CHANNELS } from '@/api/buyer'
+import { getOrderDetail, getLogistics, getOrderAfterSaleList, cancelOrder, receiveOrder, PAY_CHANNELS } from '@/api/buyer'
 import { formatMoney, formatTime } from '@/utils/format'
 import {
   ORDER_STATUS,
@@ -258,10 +280,12 @@ import {
   orderStatusTagType
 } from '@/constants/orderStatus'
 import {
-  afterSaleStatusText,
+  AFTER_SALE_STATUS,
   afterSaleStatusTagType,
+  afterSaleStatusTextForBuyer,
   isAfterSaleOngoing
 } from '@/constants/afterSaleStatus'
+import { isAgentOrder, agentSessionId, permalinkPath } from '@/utils/acp'
 import BuyerHeader from '@/components/BuyerHeader.vue'
 
 const route = useRoute()
@@ -283,7 +307,8 @@ const nowTs = ref(Date.now())
 let clockTimer = null
 
 const snapshot = computed(() => order.value?.addressSnapshot || null)
-const afterSaleList = computed(() => order.value?.afterSales || [])
+// 售后记录：订单详情接口不返回 afterSales，改由「我的售后」列表按订单号拉取
+const afterSaleList = ref([])
 const isPendingPay = computed(() => isAwaitingPayment(order.value?.status))
 
 const totalQuantity = computed(() =>
@@ -307,6 +332,11 @@ const countdownText = computed(() => {
 const statusHint = computed(() => {
   const s = Number(order.value?.status)
   const map = {
+    // 迭代5 A3-7：ACP complete 建单落 10，买家回 Web 付款
+    [ORDER_STATUS.PENDING]: {
+      title: '等待付款',
+      sub: '该订单由智能体生成，请在 Web 端完成支付，支付后由商家继续发货'
+    },
     [ORDER_STATUS.PENDING_PAY]: {
       title: '等待付款',
       sub: '请在倒计时结束前完成支付，超时订单将自动关闭并释放库存'
@@ -356,6 +386,16 @@ function ongoingAfterSaleOf(productId) {
   )
 }
 
+/**
+ * 商品行售后入口文案：
+ *   PENDING     → 售后处理中（等商家处理）
+ *   WAIT_RETURN → 待寄回商品（商家已同意，轮到买家寄回）
+ */
+function afterSaleEntryText(afterSale) {
+  if (!afterSale) return ''
+  return afterSale.status === AFTER_SALE_STATUS.WAIT_RETURN ? '待寄回商品' : '售后处理中'
+}
+
 /* ---------------- 数据 ---------------- */
 
 async function loadOrder() {
@@ -365,11 +405,23 @@ async function loadOrder() {
     if (hasLogistics(order.value?.status)) {
       loadLogistics()
     }
+    // 售后记录单独拉取（订单详情不返回售后）
+    loadAfterSales()
   } catch (e) {
     ElMessage.error(e.message || '获取订单详情失败')
     order.value = null
   } finally {
     loading.value = false
+  }
+}
+
+/** 拉取本订单的售后单：决定「售后处理中 / 申请售后」按钮与「售后记录」区块 */
+async function loadAfterSales() {
+  try {
+    afterSaleList.value = await getOrderAfterSaleList(orderNo)
+  } catch (e) {
+    // 售后列表失败不阻断订单主体，退化为空列表（此时按钮兜底由后端 40964 拦截）
+    afterSaleList.value = []
   }
 }
 
@@ -587,6 +639,7 @@ onBeforeUnmount(() => {
 .as-main { display: flex; flex-direction: column; gap: 4px; }
 .as-title { font-size: 14px; }
 .as-product { font-size: 12px; color: #999; }
+.as-hint { font-size: 12px; color: #e6a23c; }
 .as-right { display: flex; align-items: center; gap: 12px; }
 .as-time { font-size: 12px; color: #999; }
 

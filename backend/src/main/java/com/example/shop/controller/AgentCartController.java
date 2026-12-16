@@ -1,7 +1,6 @@
 package com.example.shop.controller;
 
-import com.example.shop.common.AcpException;
-import com.example.shop.config.AcpProperties;
+import com.example.shop.auth.AcpAuthGuard;
 import com.example.shop.dto.AgentCartDtos;
 import com.example.shop.service.AgentCartService;
 import org.springframework.http.MediaType;
@@ -28,11 +27,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class AgentCartController {
 
     private final AgentCartService agentCartService;
-    private final AcpProperties acpProperties;
+    private final AcpAuthGuard acpAuthGuard;
 
-    public AgentCartController(AgentCartService agentCartService, AcpProperties acpProperties) {
+    public AgentCartController(AgentCartService agentCartService, AcpAuthGuard acpAuthGuard) {
         this.agentCartService = agentCartService;
-        this.acpProperties = acpProperties;
+        this.acpAuthGuard = acpAuthGuard;
     }
 
     /** 建车：201；金额服务端按 SKU 现价重算 */
@@ -42,7 +41,7 @@ public class AgentCartController {
             @RequestHeader(value = "API-Version", required = false) String apiVersion,
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @RequestBody(required = false) AgentCartDtos.CreateCartRequest req) {
-        verify(authorization, apiVersion);
+        acpAuthGuard.verify(authorization, apiVersion);
         return result(agentCartService.create(idempotencyKey, req));
     }
 
@@ -52,7 +51,7 @@ public class AgentCartController {
             @RequestHeader(value = "Authorization", required = false) String authorization,
             @RequestHeader(value = "API-Version", required = false) String apiVersion,
             @PathVariable String cartId) {
-        verify(authorization, apiVersion);
+        acpAuthGuard.verify(authorization, apiVersion);
         return ResponseEntity.ok(agentCartService.get(cartId));
     }
 
@@ -63,7 +62,7 @@ public class AgentCartController {
             @RequestHeader(value = "API-Version", required = false) String apiVersion,
             @PathVariable String cartId,
             @RequestBody(required = false) AgentCartDtos.ReplaceCartRequest req) {
-        verify(authorization, apiVersion);
+        acpAuthGuard.verify(authorization, apiVersion);
         return ResponseEntity.ok(agentCartService.replace(cartId, req));
     }
 
@@ -74,27 +73,8 @@ public class AgentCartController {
             @RequestHeader(value = "API-Version", required = false) String apiVersion,
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @PathVariable String cartId) {
-        verify(authorization, apiVersion);
+        acpAuthGuard.verify(authorization, apiVersion);
         return result(agentCartService.cancel(idempotencyKey, cartId));
-    }
-
-    /** 公共头校验：Bearer API Key + API-Version，顺序与协议一致（先 401 后 400）。 */
-    private void verify(String authorization, String apiVersion) {
-        if (authorization == null
-                || !authorization.regionMatches(true, 0, "Bearer ", 0, 7)) {
-            throw AcpException.unauthorized("缺少 Bearer API Key");
-        }
-        String key = authorization.substring(7).trim();
-        if (!acpProperties.getApiKey().equals(key)) {
-            throw AcpException.unauthorized("API Key 无效");
-        }
-        if (apiVersion == null || apiVersion.isBlank()) {
-            throw AcpException.invalidParams("缺少 API-Version 请求头", "$.header.API-Version");
-        }
-        if (!acpProperties.getApiVersion().equals(apiVersion.trim())) {
-            throw AcpException.invalidParams("不支持的 API-Version：" + apiVersion,
-                    "$.header.API-Version");
-        }
     }
 
     /** 幂等回放时补 Idempotent-Replayed 头；405 只返回状态码不带 body。 */
