@@ -1,0 +1,224 @@
+{
+  "client": "Thunder Client",
+  "clientVersion": "3.0.0",
+  "collections": [
+    {
+      "name": "迭代5-ACP接口测试",
+      "folders": [
+        {
+          "name": "发现文档",
+          "requests": [
+            {
+              "_id": "acp-disc-001",
+              "name": "GET /.well-known/acp.json",
+              "url": "{{base_url}}/.well-known/acp.json",
+              "method": "GET",
+              "headers": [],
+              "params": [],
+              "body": {},
+              "auth": {},
+              "settings": {}
+            }
+          ]
+        },
+        {
+          "name": "Feed商品流",
+          "requests": [
+            {
+              "_id": "feed-001",
+              "name": "C-01 无token -> 401",
+              "url": "{{base_url}}/api/agent/feed?page=1&size=5",
+              "method": "GET",
+              "headers": [
+                { "name": "API-Version", "value": "{{api_version}}" }
+              ],
+              "params": [
+                { "name": "page", "value": "1" },
+                { "name": "size", "value": "5" }
+              ],
+              "body": {},
+              "auth": {},
+              "settings": {}
+            },
+            {
+              "_id": "feed-002",
+              "name": "C-02 size=101 -> 400",
+              "url": "{{base_url}}/api/agent/feed?page=1&size=101",
+              "method": "GET",
+              "headers": [
+                { "name": "Authorization", "value": "Bearer {{acp_api_key}}" },
+                { "name": "API-Version", "value": "{{api_version}}" }
+              ],
+              "params": [
+                { "name": "page", "value": "1" },
+                { "name": "size", "value": "101" }
+              ],
+              "body": {},
+              "auth": {},
+              "settings": {}
+            },
+            {
+              "_id": "feed-003",
+              "name": "Feed正常请求",
+              "url": "{{base_url}}/api/agent/feed?page=1&size=50",
+              "method": "GET",
+              "headers": [
+                { "name": "Authorization", "value": "Bearer {{acp_api_key}}" },
+                { "name": "API-Version", "value": "{{api_version}}" }
+              ],
+              "params": [
+                { "name": "page", "value": "1" },
+                { "name": "size", "value": "50" }
+              ],
+              "body": {},
+              "auth": {},
+              "settings": {}
+            }
+          ]
+        },
+        {
+          "name": "Checkout全流程",
+          "requests": [
+            {
+              "_id": "chk-001",
+              "name": "C-08 SKU不存在 -> 404",
+              "url": "{{base_url}}/checkout_sessions",
+              "method": "POST",
+              "headers": [
+                { "name": "Authorization", "value": "Bearer {{acp_api_key}}" },
+                { "name": "API-Version", "value": "{{api_version}}" },
+                { "name": "Content-Type", "value": "application/json" },
+                { "name": "Idempotency-Key", "value": "{{idempotency_key}}" }
+              ],
+              "body": {
+                "type": "json",
+                "raw": "{\"buyer\":{\"id\":\"buyer-01\",\"name\":\"test\"},\"line_items\":[{\"id\":\"P-99999\",\"quantity\":1}],\"currency\":\"CNY\"}"
+              },
+              "auth": {},
+              "settings": {}
+            },
+            {
+              "_id": "chk-002",
+              "name": "C-04 创建Checkout会话",
+              "url": "{{base_url}}/checkout_sessions",
+              "method": "POST",
+              "headers": [
+                { "name": "Authorization", "value": "Bearer {{acp_api_key}}" },
+                { "name": "API-Version", "value": "{{api_version}}" },
+                { "name": "Content-Type", "value": "application/json" },
+                { "name": "Idempotency-Key", "value": "{{idempotency_key}}" }
+              ],
+              "body": {
+                "type": "json",
+                "raw": "{\"buyer\":{\"id\":\"13512345678\",\"name\":\"test\"},\"line_items\":[{\"id\":\"P-1\",\"quantity\":1},{\"id\":\"P-3\",\"quantity\":2}],\"currency\":\"CNY\"}"
+              },
+              "auth": {},
+              "settings": {}
+            },
+            {
+              "_id": "chk-003",
+              "name": "C-04 检索会话 GET {id}",
+              "url": "{{base_url}}/checkout_sessions/{{session_id}}",
+              "method": "GET",
+              "headers": [
+                { "name": "Authorization", "value": "Bearer {{acp_api_key}}" },
+                { "name": "API-Version", "value": "{{api_version}}" }
+              ],
+              "params": [],
+              "body": {},
+              "auth": {},
+              "settings": {}
+            },
+            {
+              "_id": "chk-004",
+              "name": "更新会话 line_items",
+              "url": "{{base_url}}/checkout_sessions/{{session_id}}",
+              "method": "POST",
+              "headers": [
+                { "name": "Authorization", "value": "Bearer {{acp_api_key}}" },
+                { "name": "API-Version", "value": "{{api_version}}" },
+                { "name": "Content-Type", "value": "application/json" },
+                { "name": "Idempotency-Key", "value": "{{idempotency_key}}" }
+              ],
+              "body": {
+                "type": "json",
+                "raw": "{\"line_items\":[{\"id\":\"P-1\",\"quantity\":5}]}"
+              },
+              "auth": {},
+              "settings": {}
+            },
+            {
+              "_id": "chk-005",
+              "name": "C-05 幂等验证 complete",
+              "url": "{{base_url}}/checkout_sessions/{{session_id}}/complete",
+              "method": "POST",
+              "headers": [
+                { "name": "Authorization", "value": "Bearer {{acp_api_key}}" },
+                { "name": "API-Version", "value": "{{api_version}}" },
+                { "name": "Content-Type", "value": "application/json" },
+                { "name": "Idempotency-Key", "value": "{{idempotency_key}}" }
+              ],
+              "body": {
+                "type": "json",
+                "raw": "{\"buyer\":{\"id\":\"13512345678\",\"name\":\"test\"}}"
+              },
+              "auth": {},
+              "settings": {}
+            },
+            {
+              "_id": "chk-006",
+              "name": "C-07 completed后cancel -> 405",
+              "url": "{{base_url}}/checkout_sessions/{{session_id}}/cancel",
+              "method": "POST",
+              "headers": [
+                { "name": "Authorization", "value": "Bearer {{acp_api_key}}" },
+                { "name": "API-Version", "value": "{{api_version}}" },
+                { "name": "Idempotency-Key", "value": "{{idempotency_key}}" }
+              ],
+              "body": {},
+              "auth": {},
+              "settings": {}
+            },
+            {
+              "_id": "chk-007",
+              "name": "C-06 库存0 complete -> 409",
+              "url": "{{base_url}}/checkout_sessions",
+              "method": "POST",
+              "headers": [
+                { "name": "Authorization", "value": "Bearer {{acp_api_key}}" },
+                { "name": "API-Version", "value": "{{api_version}}" },
+                { "name": "Content-Type", "value": "application/json" },
+                { "name": "Idempotency-Key", "value": "{{idempotency_key}}" }
+              ],
+              "body": {
+                "type": "json",
+                "raw": "{\"buyer\":{\"id\":\"buyer-01\",\"name\":\"test\"},\"line_items\":[{\"id\":\"P-2\",\"quantity\":1}],\"currency\":\"CNY\"}"
+              },
+              "auth": {},
+              "settings": {}
+            }
+          ]
+        }
+      ],
+      "requests": []
+    }
+  ],
+  "environments": [
+    {
+      "_id": "shop-env-001",
+      "name": "Shop Dev 本地",
+      "variables": [
+        { "name": "base_url", "value": "http://localhost:8080" },
+        { "name": "acp_api_key", "value": "sk-acp-group6-demo" },
+        { "name": "api_version", "value": "2026-11-19" },
+        { "name": "idempotency_key", "value": "{{$uuid}}" },
+        { "name": "session_id", "value": "cs_20261217_0005" }
+      ]
+    }
+  ],
+  "globalHeaders": [],
+  "settings": {
+    "validateRequests": true,
+    "highlightResponseBody": true
+  }
+}
