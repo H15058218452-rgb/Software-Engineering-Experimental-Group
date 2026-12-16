@@ -76,13 +76,16 @@
             <span class="col-subtotal">小计</span>
           </div>
 
-          <div v-for="item in items" :key="item.productId" class="item-row">
+          <div v-for="item in items" :key="item.cartId || `${item.productId}-${item.skuNo || ''}`" class="item-row">
             <span class="col-goods">
               <span class="thumb">
                 <img v-if="item.image" :src="item.image" alt="商品图片" @error="onImgError" />
                 <span v-else class="thumb-ph">{{ (item.name || '商').slice(0, 1) }}</span>
               </span>
-              <span class="goods-name">{{ item.name }}</span>
+              <span class="goods-name">
+                {{ item.name }}
+                <span v-if="specOf(item)" class="spec-text">{{ specOf(item) }}</span>
+              </span>
             </span>
             <span class="col-price">{{ formatMoney(item.price) }}</span>
             <span class="col-qty">× {{ item.quantity }}</span>
@@ -172,7 +175,7 @@ import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Select } from '@element-plus/icons-vue'
 import { getCartList, getAddressList, createAddress, checkoutCart } from '@/api/buyer'
-import { formatMoney } from '@/utils/format'
+import { formatMoney, formatSpec } from '@/utils/format'
 import { readCheckoutSelection, clearCheckoutSelection } from '@/utils/cartSession'
 import BuyerHeader from '@/components/BuyerHeader.vue'
 
@@ -187,7 +190,11 @@ const items = ref([])
 const acpCartId = ref('')
 const addressList = ref([])
 const selectedAddressId = ref('')
-const productIds = ref([])
+
+// 规格文案（单规格行为空串）
+function specOf(item) {
+  return formatSpec(item?.specJson)
+}
 
 const addressDialogVisible = ref(false)
 const addressSaving = ref(false)
@@ -245,7 +252,6 @@ async function loadData() {
     // 只结算勾选项；可用性由后端 available 判定，已下架的行勾选会被后端拒绝
     const chosen = cartItems.filter(i => !!i.selected && i.available !== false)
     items.value = chosen
-    productIds.value = chosen.map(i => String(i.productId))
 
     if (!chosen.length) {
       ElMessage.warning('购物车没有可结算的勾选商品，请先勾选后再结算')
@@ -336,8 +342,8 @@ async function handleSubmit() {
 
   submitting.value = true
   try {
-    // api 层内部：库存校验 → 建单（带 addressId）→ 已下单条目出车
-    const res = await checkoutCart(productIds.value, selectedAddressId.value)
+    // api 层内部：库存校验 → 建单（带 addressId）→ 已下单条目按 productId+skuNo 出车
+    const res = await checkoutCart(items.value, selectedAddressId.value)
     clearPendingSelection()
     ElMessage.success(`下单成功，订单号 ${res.orderNo}`)
     // 下单后进入「待支付」，直接去支付页（C.1-01）
@@ -435,6 +441,7 @@ onMounted(loadData)
   font-size: 15px; color: #333; overflow: hidden; text-overflow: ellipsis;
   display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical;
 }
+.spec-text { display: block; font-size: 12px; color: #999; margin-top: 4px; }
 
 .total-bar {
   display: flex; align-items: center; justify-content: flex-end; gap: 12px;

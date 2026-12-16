@@ -30,15 +30,19 @@ function savePendingCart(list) {
 
 /**
  * 记录一条临时加购
- * - 同一商品累加数量（与后端「同商品已在车内则累加」一致）
+ * - 同一商品 + 同一规格累加数量（与后端「同商品同 SKU 已在车内则累加」一致）
+ * - 多规格商品必须带 skuNo，登录后恢复到购物车时才不会丢规格
  * - 单条不超过 99、总条数不超过 50
  * @returns {{ok: boolean, reason?: string}}
  */
-export function pushPendingCart(productId, quantity = 1) {
+export function pushPendingCart(productId, quantity = 1, skuNo = '') {
   const id = String(productId)
+  const sku = skuNo || ''
   const qty = Math.min(Math.max(Number(quantity) || 1, 1), MAX_QTY)
   const list = readPendingCart()
-  const exist = list.find(item => String(item.productId) === id)
+  const exist = list.find(
+    item => String(item.productId) === id && (item.skuNo || '') === sku
+  )
 
   if (exist) {
     exist.quantity = Math.min(exist.quantity + qty, MAX_QTY)
@@ -46,7 +50,7 @@ export function pushPendingCart(productId, quantity = 1) {
     if (list.length >= MAX_LINES) {
       return { ok: false, reason: `购物车最多 ${MAX_LINES} 条，登录后可先清理后再加购` }
     }
-    list.push({ productId: id, quantity: qty })
+    list.push(sku ? { productId: id, quantity: qty, skuNo: sku } : { productId: id, quantity: qty })
   }
 
   savePendingCart(list)

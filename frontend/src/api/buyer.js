@@ -17,6 +17,10 @@ function adaptCartItem(i) {
   return {
     cartId: i.cartId,
     productId: String(i.productId),
+    // 迭代5 多规格：一个商品可有多条购物车行，必须带 skuNo 才能定位具体规格
+    skuNo: i.skuNo || '',
+    // 规格键值对象（单规格默认 SKU 为 null），页面据此展示规格文案
+    specJson: i.specJson || null,
     name: i.productName,
     image: i.imageUrl,
     price: i.price,
@@ -114,23 +118,28 @@ export function getFavoriteList(params = {}) {
     .then(adaptFavoriteList)
 }
 
-// ================= 购物车（B.2-2） =================
+// ================= 购物车（B.2-2 / 迭代5 多规格） =================
 // 后端实际路径：/api/buyer/cart
-export function addToCart(productId, quantity = 1) {
-  return request.post('/buyer/cart', {
+// 多规格规则：多规格商品必须传 skuNo（不传返回 40001）；单规格不传，由后端自动选唯一 SKU。
+export function addToCart(productId, quantity = 1, skuNo = '') {
+  const body = {
     productId: Number(productId),
     quantity: Number(quantity)
-  })
+  }
+  if (skuNo) body.skuNo = skuNo
+  return request.post('/buyer/cart', body)
 }
 
 export function getCartList() {
   return request.get('/buyer/cart').then(adaptCartList)
 }
 
-// ⚠️ 后端购物车以 productId 定位条目（不是 cartId），所以入参是 productId
-export function updateCartQuantity(productId, quantity) {
+// ⚠️ 后端购物车以 productId + skuNo 定位条目（不是 cartId）：
+//    单规格可不传 skuNo；多规格必须传，否则会误改到同商品的其它规格。
+export function updateCartQuantity(productId, quantity, skuNo = '') {
   return request.put(`/buyer/cart/${encodeURIComponent(productId)}`, {
-    quantity: Number(quantity)
+    quantity: Number(quantity),
+    ...(skuNo ? { skuNo } : {})
   })
 }
 
@@ -143,15 +152,18 @@ export function updateCartQuantity(productId, quantity) {
  *   - 换设备/刷新后勾选态仍在
  *   - 后端 update 内部会顺带刷新 ACP 车，与智能体看到的一致
  */
-export function updateCartSelected(productId, selected) {
+export function updateCartSelected(productId, selected, skuNo = '') {
   return request.put(`/buyer/cart/${encodeURIComponent(productId)}`, {
-    selected: selected ? 1 : 0
+    selected: selected ? 1 : 0,
+    ...(skuNo ? { skuNo } : {})
   })
 }
 
-// 同样以 productId 定位
-export function removeCartItem(productId) {
-  return request.delete(`/buyer/cart/${encodeURIComponent(productId)}`)
+// 删除：传 ?skuNo= 只删该规格；不传则删除该商品全部规格（兼容旧前端）
+export function removeCartItem(productId, skuNo = '') {
+  return request.delete(`/buyer/cart/${encodeURIComponent(productId)}`, {
+    params: skuNo ? { skuNo } : {}
+  })
 }
 
 /**
@@ -179,22 +191,43 @@ export async function createOrder({ addressId, items } = {}) {
  * 结算下单（B.2-3）
  * ⚠️ 后端没有「一步结算」端点，实际是三段式：
  *    1) POST /buyer/cart/checkout-check   结算前库存校验 → allEnough=false 即 40924
- *    2) POST /order                       建单（addressId + 商品明细）
- *    3) DELETE /buyer/cart/{productId}    已下单条目出车
- * 入参是商品ID数组（后端全程以 productId 标识购物车条目）+ 收货地址ID。
+ *    2) POST /order                       建单（addressId + 商品明细，仅 productId）
+ *    3) DELETE /buyer/cart/{productId}?skuNo=xxx  已下单条目出车（带 skuNo 精确删规格行）
+ *
+ * 入参是勾选的购物车行（getCartList 适配后的 item 数组，含 productId/skuNo/specJson）；
+ * 仍兼容直接传 productId 数组。
+ *
+ * 多规格限制：后端 Web 下单接口目前只收 productId，按 SKU 扣库存还是未完成任务，
+ * 多规格商品直接走 Web 结算会按商品级价格/库存建单、可能合并两个规格，所以这里先拦截，
+ * 等后端支持后再去掉这段（多规格商品当前可走「加购 → 智能体结算」链路）。
  */
-export async function checkoutCart(productIds, addressId) {
-  const ids = (productIds || []).map(String)
-  if (ids.length === 0) {
+export async function checkoutCart(items, addressId) {
+  const rows = (items || [])
+    .map(i => (i && typeof i === 'object' ? i : { productId: String(i) }))
+    .filter(i => i.productId)
+    .map(i => ({
+      productId: String(i.productId),
+      skuNo: i.skuNo || '',
+      specJson: i.specJson || null
+    }))
+  if (rows.length === 0) {
     return Promise.reject({ code: 40925, message: '请先勾选要结算的商品' })
   }
   if (!addressId) {
     return Promise.reject({ code: 40925, message: '请选择收货地址' })
   }
+  if (rows.some(r => r.specJson && Object.keys(r.specJson).length > 0)) {
+    return Promise.reject({
+      code: 40925,
+      message: '多规格商品暂不支持网页结算（后端按 SKU 下单未开放），请取消勾选该商品后再结算，或改用智能体下单'
+    })
+  }
+
+  const productIds = [...new Set(rows.map(r => r.productId))]
 
   // 1) 库存校验
   const check = await request.post('/buyer/cart/checkout-check', {
-    productIds: ids.map(Number)
+    productIds: productIds.map(Number)
   })
   if (check && check.allEnough === false) {
     const shortage = (check.items || [])
@@ -217,19 +250,19 @@ export async function checkoutCart(productIds, addressId) {
   const qtyMap = new Map(
     ((cart && cart.items) || []).map(i => [String(i.productId), i.quantity])
   )
-  const items = ids
+  const orderItems = productIds
     .filter(id => qtyMap.has(id))
     .map(id => ({ productId: id, quantity: qtyMap.get(id) }))
 
-  if (items.length === 0) {
+  if (orderItems.length === 0) {
     return Promise.reject({ code: 40925, message: '购物车中没有可结算的商品' })
   }
 
-  const order = await request.post('/order', { addressId: String(addressId), items })
+  const order = await request.post('/order', { addressId: String(addressId), items: orderItems })
 
-  // 3) 出车（后端下单不会自动清购物车）
+  // 3) 出车（后端下单不会自动清购物车）：按 productId + skuNo 精确删除对应行
   await Promise.all(
-    ids.map(id => request.delete(`/buyer/cart/${encodeURIComponent(id)}`).catch(() => {}))
+    rows.map(r => removeCartItem(r.productId, r.skuNo).catch(() => {}))
   )
 
   return {
