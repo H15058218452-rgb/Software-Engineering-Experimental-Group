@@ -177,7 +177,6 @@ const cartId = ref('')
 const cartBody = ref(JSON.stringify([{ id: 'P-1002-BK', quantity: 1 }], null, 2))
 
 const chatSessionId = ref('')
-const chatProductId = ref('')
 const chatQuestion = ref('')
 
 const resp = ref({ at: 0, status: '', ok: false, ms: 0, text: '' })
@@ -212,13 +211,11 @@ const buildRequest = () => {
     return { method: 'POST', path: `/carts/${cartId.value}/cancel`, body: null }
   }
 
-  if (!chatQuestion.value.trim()) throw { message: '先填 question' }
-  const context = {}
-  if (chatProductId.value) context.product_id = chatProductId.value
+  if (!chatQuestion.value.trim()) throw { message: '先填 message' }
   return {
     method: 'POST',
     path: '/api/agent/chat',
-    body: { session_id: chatSessionId.value, question: chatQuestion.value.trim(), context }
+    body: { sessionId: chatSessionId.value, message: chatQuestion.value.trim() }
   }
 }
 
