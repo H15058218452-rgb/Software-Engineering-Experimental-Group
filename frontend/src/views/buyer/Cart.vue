@@ -39,7 +39,7 @@
           <!-- 列表行 -->
           <div
             v-for="item in cartList"
-            :key="item.cartId"
+            :key="item.cartId || `${item.productId}-${item.skuNo || ''}`"
             class="cart-row"
             :class="{ 'row-off': !item.available }"
           >
@@ -60,6 +60,8 @@
               </span>
               <span class="goods-text">
                 <span class="goods-name" @click="goDetail(item.productId)">{{ item.name }}</span>
+                <!-- 迭代5 多规格：同一商品不同规格各占一行，展示规格便于区分 -->
+                <span v-if="specOf(item)" class="spec-text">{{ specOf(item) }}</span>
                 <span class="tag-row">
                   <el-tag v-if="!item.available" size="small" type="info">已下架</el-tag>
                 </span>
@@ -126,7 +128,7 @@ import {
   removeCartItem,
   cartToFavorite
 } from '@/api/buyer'
-import { formatMoney } from '@/utils/format'
+import { formatMoney, formatSpec } from '@/utils/format'
 import { saveCheckoutSelection } from '@/utils/cartSession'
 import BuyerHeader from '@/components/BuyerHeader.vue'
 
@@ -141,6 +143,11 @@ const acpCartId = ref('')
 // 已勾选且在售的条目（已下架不可勾选，天然被排除）
 const checkedList = computed(() => cartList.value.filter(item => item.checked && item.available))
 const hasChecked = computed(() => checkedList.value.length > 0)
+
+// 规格文案（单规格行为空串）；页面用它展示规格、判断是否多规格行
+function specOf(item) {
+  return formatSpec(item?.specJson)
+}
 
 // 合计只累加在售且已勾选的商品（与后端 totalAmount 口径一致）
 const checkedAmount = computed(() => {
@@ -192,11 +199,11 @@ async function loadCart() {
 }
 
 // 修改数量：成功后本地重算小计，失败回滚到服务端数据
-// ⚠️ 后端购物车条目以 productId 定位（不是 cartId）
+// ⚠️ 后端购物车条目以 productId + skuNo 定位（不是 cartId）；多规格必须带 skuNo
 async function handleQuantityChange(item) {
   const target = Number(item.quantity)
   try {
-    await updateCartQuantity(item.productId, target)
+    await updateCartQuantity(item.productId, target, item.skuNo)
     item.subtotal = (Number(item.price || 0) * target).toFixed(2)
   } catch (e) {
     ElMessage.error(e.message || '修改数量失败')
@@ -208,17 +215,17 @@ async function handleQuantityChange(item) {
 async function handleCheckChange(item) {
   const target = !!item.checked
   try {
-    await updateCartSelected(item.productId, target)
+    await updateCartSelected(item.productId, target, item.skuNo)
   } catch (e) {
     item.checked = !target
     ElMessage.error(e.message || '更新勾选状态失败')
   }
 }
 
-// 移除单条（后端以 productId 定位）
+// 移除单条（后端以 productId + skuNo 定位，只移除当前规格）
 async function handleRemove(item) {
   try {
-    await removeCartItem(item.productId)
+    await removeCartItem(item.productId, item.skuNo)
     ElMessage.success('已移除该商品')
     await loadCart()
   } catch (e) {
@@ -228,7 +235,8 @@ async function handleRemove(item) {
 
 // 批量转收藏（B.2-4）：后端按商品ID处理
 async function handleToFavorite() {
-  const ids = checkedList.value.map(item => item.productId)
+  // 同一商品不同规格在车里是多行，转收藏按商品维度去重
+  const ids = [...new Set(checkedList.value.map(item => item.productId))]
   if (ids.length === 0) return ElMessage.warning('请先勾选要转收藏的商品')
 
   try {
@@ -261,6 +269,14 @@ async function handleToFavorite() {
 function handleCheckout() {
   const ids = checkedList.value.map(item => item.productId)
   if (ids.length === 0) return ElMessage.warning('请先勾选要结算的商品')
+
+  // 多规格限制：后端 Web 下单接口目前只收 productId，按 SKU 扣库存未实现；
+  // 多规格商品先拦在购物车，避免按商品级价格/库存下错单（可走「加购 → 智能体结算」）。
+  if (checkedList.value.some(item => specOf(item))) {
+    return ElMessage.warning(
+      '多规格商品暂不支持网页结算（后端按 SKU 下单未开放），请取消勾选该商品后再结算，或改用智能体结算'
+    )
+  }
 
   saveCheckoutSelection({ cartId: acpCartId.value })
   router.push('/buyer/checkout')
@@ -339,6 +355,7 @@ onMounted(() => {
   -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical;
 }
 .goods-name:hover { color: #e60012; }
+.spec-text { font-size: 12px; color: #999; line-height: 1.4; }
 .tag-row { display: flex; align-items: center; gap: 10px; }
 
 /* 结算栏 */
