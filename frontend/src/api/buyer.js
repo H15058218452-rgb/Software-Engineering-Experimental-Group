@@ -411,6 +411,21 @@ export async function uploadAfterSaleImage(file) {
   return { url }
 }
 
+// ================= 商家智能体问答（A4-1 / A4-2） =================
+/**
+ * 买家端问答入口 POST /api/agent/chat
+ * 入参 { sessionId, message }；不传 sessionId 时后端会自动生成。
+ * 返回 { sessionId, reply, products, model }，products 金额单位是分。
+ * 匿名可用；已登录时 request 拦截器会自动带 buyer token。
+ */
+export function chatWithAgent({ sessionId, message } = {}) {
+  return request.post(
+    '/agent/chat',
+    { sessionId, message },
+    { timeout: 30000 }
+  )
+}
+
 // ================= 已下线：购买意向（迭代 3 起由订单取代，仅保留兼容） =================
 // 注意：该接口不做 mock，迭代 3 已无买家页面调用
 export function submitIntent(data) {

@@ -17,6 +17,14 @@
         </router-link>
       </nav>
       <div class="user-actions">
+        <button
+          class="agent-entry"
+          type="button"
+          title="基于商城在售商品回答"
+          @click="chatVisible = true"
+        >
+          <span class="ai">AI</span> 问智能体
+        </button>
         <template v-if="isLoggedIn">
           <router-link to="/buyer/address" class="addr-entry">收货地址</router-link>
           <span class="welcome">Hi, 用户</span>
@@ -31,17 +39,20 @@
       </div>
     </div>
   </header>
+  <BuyerAgentChat v-model="chatVisible" />
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { STORAGE_KEYS } from '@/constants/storageKeys'
+import BuyerAgentChat from '@/components/BuyerAgentChat.vue'
 import logoImg from '@/assets/logo.png'
 
 const route = useRoute()
 const router = useRouter()
+const chatVisible = ref(false)
 
 // 导航项：首页 / 购物车 / 我的收藏 / 我的订单 / 我的售后
 const navList = [
@@ -89,4 +100,16 @@ function handleLogout() {
 .addr-entry { color: #666 !important; }
 .addr-entry:hover { color: #e60012 !important; }
 .seller-entry { color: #999 !important; margin-left: 10px; }
+.agent-entry {
+  display: inline-flex; align-items: center; gap: 5px;
+  border: 1px solid #e60012; background: #fff; color: #e60012;
+  border-radius: 16px; padding: 5px 10px; font-size: 13px;
+  line-height: 1; cursor: pointer;
+}
+.agent-entry:hover { background: #e60012; color: #fff; }
+.agent-entry .ai {
+  font-size: 10px; font-weight: 700; background: #e60012; color: #fff;
+  border-radius: 4px; padding: 1px 4px;
+}
+.agent-entry:hover .ai { background: #fff; color: #e60012; }
 </style>
