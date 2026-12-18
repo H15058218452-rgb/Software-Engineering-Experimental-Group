@@ -165,7 +165,8 @@ function coverOf(item) {
 function getImageUrl(url) {
   if (!url) return 'https://via.placeholder.com/160x160?text=No+Image'
   if (url.startsWith('http') || url.startsWith('data:')) return url
-  return `http://localhost:8080/${url.startsWith('/') ? url.slice(1) : url}`
+  // 相对路径：开发环境由 Vite 代理，生产环境由 Nginx 代理，避免 HTTPS 混合内容
+  return url.startsWith('/') ? url : `/${url}`
 }
 
 function handleImageError(e) {

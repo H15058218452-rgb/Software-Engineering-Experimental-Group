@@ -223,10 +223,10 @@ function getStatusText(status) {
 function getImageUrl(url) {
   // 如果没有图片，返回在线占位图
   if (!url) return 'https://via.placeholder.com/460x460?text=No+Image'
-  // 如果是完整的网络地址，直接返回
-  if (url.startsWith('http')) return url
-  // 否则拼接后端地址 (假设后端在 8080 端口)
-  return `http://localhost:8080/${url.startsWith('/') ? url.slice(1) : url}`
+  // 完整网络地址或 data URI 直接返回
+  if (url.startsWith('http') || url.startsWith('data:')) return url
+  // 相对路径：开发环境由 Vite 代理，生产环境由 Nginx 代理，避免 HTTPS 混合内容
+  return url.startsWith('/') ? url : `/${url}`
 }
 
 async function loadDetail() {
