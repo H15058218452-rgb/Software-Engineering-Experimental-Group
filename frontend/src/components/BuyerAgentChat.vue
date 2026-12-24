@@ -172,7 +172,7 @@ function goProduct(productId) {
 
 function getImageUrl(url) {
   if (!url || String(url).trim() === '') {
-    return 'https://via.placeholder.com/100x100?text=暂无图片'
+    return '/no-image.svg'
   }
   const path = String(url)
   if (path.startsWith('http')) return path
@@ -182,7 +182,7 @@ function getImageUrl(url) {
 
 function onImgError(e) {
   if (e.target.src.includes('placeholder.com')) return
-  e.target.src = 'https://via.placeholder.com/100x100?text=图片加载失败'
+  e.target.src = '/no-image.svg'
 }
 
 watch(visible, val => {

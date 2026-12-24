@@ -12,7 +12,7 @@
     <el-table :data="productList" style="width: 100%" border v-loading="loading">
       <el-table-column label="图片" width="100" align="center">
         <template #default="{ row }">
-          <img :src="row.image || 'https://via.placeholder.com/60'" style="width: 60px; height: 60px; object-fit: contain;" />
+          <img :src="row.image || '/no-image.svg'" style="width: 60px; height: 60px; object-fit: contain;" />
         </template>
       </el-table-column>
       
