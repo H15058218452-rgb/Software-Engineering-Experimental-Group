@@ -5,7 +5,11 @@ export default [
   // 目标路由自带 requiresBuyerAuth，未登录会先跳登录并带回跳地址。
   {
     path: '/orders/:orderNo',
-    redirect: to => `/buyer/orders/${encodeURIComponent(String(to.params.orderNo || ''))}`
+    // query 一并带到详情页（智能体可能在链接后挂 ?from=acp 之类的标记）
+    redirect: to => ({
+      path: `/buyer/orders/${encodeURIComponent(String(to.params.orderNo || ''))}`,
+      query: to.query
+    })
   },
   {
     path: '/buyer/goods',

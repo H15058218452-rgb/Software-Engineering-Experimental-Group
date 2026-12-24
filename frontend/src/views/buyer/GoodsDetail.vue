@@ -36,20 +36,42 @@
           <!-- 右：商品信息 -->
           <div class="product-info">
             <h1 class="product-name">{{ product.name }}</h1>
-            <div class="product-price">{{ formatMoney(product.price) }}</div>
+            <div class="product-price">{{ displayPrice }}</div>
 
             <div class="product-meta">
               <span class="meta-item">分类：{{ product.categoryName || '未分类' }}</span>
-              <span class="meta-item">库存：{{ product.stock }} 件</span>
+              <span class="meta-item">库存：{{ displayStock }} 件</span>
               <span class="meta-item">状态：{{ getStatusText(product.status) }}</span>
+            </div>
+
+            <!-- 迭代5 多规格：商品详情返回 skus 时按规格选择，加购必须带 skuNo；单规格不展示此区域 -->
+            <div v-if="hasSpecs" class="spec-row">
+              <span class="qty-label">规格</span>
+              <div class="spec-options">
+                <button
+                  v-for="s in product.skus"
+                  :key="s.skuNo"
+                  type="button"
+                  class="spec-option"
+                  :class="{ active: selectedSkuNo === s.skuNo, 'is-soldout': Number(s.stock) <= 0 }"
+                  :disabled="Number(s.stock) <= 0"
+                  @click="selectSku(s)"
+                >
+                  {{ formatSpec(s.specJson) || s.skuNo }}
+                  <span v-if="Number(s.stock) <= 0" class="spec-soldout">缺货</span>
+                </button>
+              </div>
             </div>
 
             <!-- 异常提示（商品状态已收敛为在售 / 已下架两态） -->
             <div v-if="!isOnSale" class="tips error-tip">
               商品已下架，暂时无法购买
             </div>
-            <div v-else-if="Number(product.stock) <= 0" class="tips error-tip">
-              商品已售罄
+            <div v-else-if="hasSpecs && !selectedSku" class="tips spec-tip">
+              请先选择商品规格
+            </div>
+            <div v-else-if="Number(displayStock) <= 0" class="tips error-tip">
+              该规格已售罄
             </div>
 
             <!-- 购买数量（同款可买多件，单条上限 99 件） -->
@@ -109,7 +131,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { getProductDetail, addToCart, addFavorite, removeFavorite, getFavoriteList } from '@/api/buyer'
 import { STORAGE_KEYS } from '@/constants/storageKeys'
-import { formatMoney } from '@/utils/format'
+import { formatMoney, formatSpec } from '@/utils/format'
 import { pushPendingCart } from '@/utils/pendingCart'
 import BuyerHeader from '@/components/BuyerHeader.vue'
 
@@ -130,21 +152,67 @@ const isLoggedIn = computed(() => !!localStorage.getItem(STORAGE_KEYS.BUYER_TOKE
 // 商品是否在售：迭代 3 起只有「在售 / 已下架」两态，0 = 在售
 const isOnSale = computed(() => Number(product.value?.status) === 0)
 
-// 判断是否能购买：在售且库存 > 0
-const canBuy = computed(() => isOnSale.value && Number(product.value?.stock) > 0)
+// 迭代5 多规格：后端对「多规格商品」返回 skus（单规格默认 SKU 返回空数组）
+const hasSpecs = computed(
+  () => Array.isArray(product.value?.skus) && product.value.skus.length > 0
+)
+// 当前选中的 SKU 编码；多规格商品必须选择后才能加购（后端不传会返回 40001）
+const selectedSkuNo = ref('')
+const selectedSku = computed(() => {
+  if (!hasSpecs.value || !selectedSkuNo.value) return null
+  return product.value.skus.find(s => s.skuNo === selectedSkuNo.value) || null
+})
 
-// 可购数量上限：库存与单条 99 件取小
+// 价格：选中规格后显示该规格价格；未选时显示多规格起价
+const displayPrice = computed(() => {
+  if (selectedSku.value) return formatMoney(selectedSku.value.price)
+  if (hasSpecs.value) {
+    const prices = product.value.skus
+      .map(s => Number(s.price))
+      .filter(n => Number.isFinite(n))
+    return prices.length ? `${formatMoney(Math.min(...prices))} 起` : formatMoney(product.value?.price)
+  }
+  return formatMoney(product.value?.price)
+})
+
+// 库存：选中规格后显示该规格库存；未选时显示多规格合计库存
+const displayStock = computed(() => {
+  if (selectedSku.value) return Number(selectedSku.value.stock ?? 0)
+  if (hasSpecs.value) {
+    return product.value.skus.reduce((sum, s) => sum + Number(s.stock || 0), 0)
+  }
+  return Number(product.value?.stock ?? 0)
+})
+
+// 判断是否能购买：在售且（多规格已选规格 / 单规格商品库存 > 0）
+const canBuy = computed(() => {
+  if (!isOnSale.value) return false
+  if (hasSpecs.value) return !!selectedSku.value && Number(selectedSku.value.stock || 0) > 0
+  return Number(product.value?.stock) > 0
+})
+
+// 可购数量上限：当前规格库存（单规格取商品库存）与单条 99 件取小
 const maxQuantity = computed(() => {
-  const stock = Number(product.value?.stock ?? 1)
+  const stock = hasSpecs.value
+    ? (selectedSku.value ? Number(selectedSku.value.stock || 0) : 1)
+    : Number(product.value?.stock ?? 1)
   return Math.max(1, Math.min(99, stock > 0 ? stock : 1))
 })
 
 const addBtnText = computed(() => {
   if (adding.value) return '加入中...'
   if (!isOnSale.value) return '已下架'
-  if (Number(product.value?.stock) <= 0) return '已售罄'
+  if (hasSpecs.value && !selectedSku.value) return '请选择规格'
+  if (Number(displayStock.value) <= 0) return '已售罄'
   return '加入购物车'
 })
+
+// 选择规格：切换后如果数量超过该规格库存，自动收敛到上限
+function selectSku(sku) {
+  if (Number(sku?.stock) <= 0) return
+  selectedSkuNo.value = sku.skuNo
+  if (quantity.value > maxQuantity.value) quantity.value = maxQuantity.value
+}
 
 // 状态映射：两态口径
 function getStatusText(status) {
@@ -155,10 +223,10 @@ function getStatusText(status) {
 function getImageUrl(url) {
   // 如果没有图片，返回在线占位图
   if (!url) return 'https://via.placeholder.com/460x460?text=No+Image'
-  // 如果是完整的网络地址，直接返回
-  if (url.startsWith('http')) return url
-  // 否则拼接后端地址 (假设后端在 8080 端口)
-  return `http://localhost:8080/${url.startsWith('/') ? url.slice(1) : url}`
+  // 完整网络地址或 data URI 直接返回
+  if (url.startsWith('http') || url.startsWith('data:')) return url
+  // 相对路径：开发环境由 Vite 代理，生产环境由 Nginx 代理，避免 HTTPS 混合内容
+  return url.startsWith('/') ? url : `/${url}`
 }
 
 async function loadDetail() {
@@ -201,9 +269,16 @@ function redirectToLogin() {
 async function handleAddCart() {
   if (!canBuy.value || adding.value) return
 
+  // 多规格商品必须先选规格；单规格不传 skuNo，由后端自动选唯一 SKU
+  const skuNo = selectedSkuNo.value || ''
+  if (hasSpecs.value && !skuNo) {
+    ElMessage.warning('请先选择商品规格')
+    return
+  }
+
   // 1. 未登录：先存临时加购，登录成功后自动恢复（B.2-2 组内拟定）
   if (!isLoggedIn.value) {
-    const result = pushPendingCart(productId, quantity.value)
+    const result = pushPendingCart(productId, quantity.value, skuNo)
     if (!result.ok) return ElMessage.warning(result.reason)
     ElMessage.warning('请先登录，登录后将自动把该商品加入购物车')
     redirectToLogin()
@@ -213,10 +288,15 @@ async function handleAddCart() {
   // 2. 已登录：直接加购
   adding.value = true
   try {
-    await addToCart(productId, quantity.value)
+    await addToCart(productId, quantity.value, skuNo)
     ElMessage.success('已加入购物车')
   } catch (e) {
     ElMessage.error(e.message || '加入购物车失败')
+    // 40001 规格不合法/已下架，重新拉详情让用户重选规格
+    if (e.code === 40001) {
+      selectedSkuNo.value = ''
+      loadDetail()
+    }
     // 数量超限 / 购物车已满 / 商品已下架，刷新详情保证展示的是最新状态
     if ([40931, 40932, 40926].includes(e.code)) loadDetail()
   } finally {
@@ -298,6 +378,22 @@ onMounted(() => {
   padding-bottom: 20px; border-bottom: 1px solid #f0f0f0;
 }
 .tips { font-size: 14px; color: #e60012; margin-bottom: 16px; background: #fff0f0; padding: 10px; }
+
+/* 规格选择（迭代5 多规格） */
+.spec-row { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 20px; }
+.spec-row .qty-label { line-height: 34px; }
+.spec-options { display: flex; flex-wrap: wrap; gap: 10px; }
+.spec-option {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 8px 14px; font-size: 13px; color: #333;
+  background: #fff; border: 1px solid #ddd; border-radius: 2px;
+  cursor: pointer; transition: all 0.15s;
+}
+.spec-option:hover:not(:disabled) { border-color: #e60012; color: #e60012; }
+.spec-option.active { border-color: #e60012; color: #e60012; background: #fff5f5; }
+.spec-option.is-soldout { color: #bbb; background: #f7f7f7; border-color: #eee; cursor: not-allowed; }
+.spec-soldout { font-size: 11px; color: #bbb; }
+.tips.spec-tip { color: #999; background: #f7f7f7; }
 
 /* 数量选择 */
 .qty-row { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }

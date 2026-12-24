@@ -5,7 +5,10 @@ import com.example.shop.common.AcpException;
 import com.example.shop.common.AcpIdempotency;
 import com.example.shop.config.AcpProperties;
 import com.example.shop.dto.AgentCheckoutDtos;
+import com.example.shop.entity.AcpCart;
+import com.example.shop.entity.AcpCartItem;
 import com.example.shop.entity.Buyer;
+import com.example.shop.entity.Cart;
 import com.example.shop.entity.CheckoutSession;
 import com.example.shop.entity.Order;
 import com.example.shop.entity.OrderItem;
@@ -13,7 +16,10 @@ import com.example.shop.entity.Product;
 import com.example.shop.entity.Sku;
 import com.example.shop.enums.OrderStatus;
 import com.example.shop.enums.ProductStatus;
+import com.example.shop.mapper.AcpCartItemMapper;
+import com.example.shop.mapper.AcpCartMapper;
 import com.example.shop.mapper.BuyerMapper;
+import com.example.shop.mapper.CartMapper;
 import com.example.shop.mapper.CheckoutSessionMapper;
 import com.example.shop.mapper.OrderItemMapper;
 import com.example.shop.mapper.OrderMapper;
@@ -79,6 +85,9 @@ public class AgentCheckoutService {
     private final OrderMapper orderMapper;
     private final OrderItemMapper orderItemMapper;
     private final BuyerMapper buyerMapper;
+    private final CartMapper cartMapper;
+    private final AcpCartMapper acpCartMapper;
+    private final AcpCartItemMapper acpCartItemMapper;
     private final AcpIdempotency idempotency;
     private final ObjectMapper objectMapper;
     private final AcpProperties acpProperties;
@@ -90,6 +99,9 @@ public class AgentCheckoutService {
                                 OrderMapper orderMapper,
                                 OrderItemMapper orderItemMapper,
                                 BuyerMapper buyerMapper,
+                                CartMapper cartMapper,
+                                AcpCartMapper acpCartMapper,
+                                AcpCartItemMapper acpCartItemMapper,
                                 AcpIdempotency idempotency,
                                 ObjectMapper objectMapper,
                                 AcpProperties acpProperties,
@@ -100,6 +112,9 @@ public class AgentCheckoutService {
         this.orderMapper = orderMapper;
         this.orderItemMapper = orderItemMapper;
         this.buyerMapper = buyerMapper;
+        this.cartMapper = cartMapper;
+        this.acpCartMapper = acpCartMapper;
+        this.acpCartItemMapper = acpCartItemMapper;
         this.idempotency = idempotency;
         this.objectMapper = objectMapper;
         this.acpProperties = acpProperties;
@@ -271,6 +286,10 @@ public class AgentCheckoutService {
         session.setUpdatedAt(now);
         checkoutSessionMapper.updateById(session);
 
+        // 4. 下单出车（口径 R-12）：本次下单的 SKU 从买家 Web 车与 ACP 车移除，未下单行保留。
+        //    Web cart 是 acp_cart_item 的同步源，只清 ACP 车会在下一次 Web 购物车操作时被同步回来。
+        clearCartAfterComplete(buyerId, customerId, skuByNo.keySet(), touchedProducts);
+
         String body = toJson(view(session));
         idempotency.mark(SCOPE_COMPLETE, idempotencyKey, 200, body);
         return new AcpResult(200, body, false);
@@ -353,7 +372,12 @@ public class AgentCheckoutService {
         return sku;
     }
 
-    /** 与 Cart 同一兜底口径：默认 SKU 未落库时按 P-{productId} 解析。 */
+    /**
+     * 按 sku_no 找 SKU；仅当商品没有任何 SKU 行（存量单规格商品尚未生成默认 SKU）时，
+     * 才允许按 P-{productId} 用 product 的价格/库存合成兜底。
+     * 多规格商品只生成 P-{productId}-{规格码} 变体行，绝不能用 P-{productId} 静默兜底，
+     * 否则会按商品默认价/库存把变体商品下单。
+     */
     private Sku findSku(String skuNo) {
         Sku sku = skuMapper.selectOne(new LambdaQueryWrapper<Sku>().eq(Sku::getSkuNo, skuNo));
         if (sku != null) {
@@ -367,6 +391,11 @@ public class AgentCheckoutService {
         try {
             productId = Long.parseLong(matcher.group(1));
         } catch (NumberFormatException e) {
+            return null;
+        }
+        // 该商品已有 SKU 行却查不到 P-{id}：说明它有 P-{id}-{规格码} 变体行，P-{id} 不是可售 SKU
+        Long skuRows = skuMapper.selectCount(new LambdaQueryWrapper<Sku>().eq(Sku::getProductId, productId));
+        if (skuRows != null && skuRows > 0) {
             return null;
         }
         Product product = productMapper.selectById(productId);
@@ -550,6 +579,44 @@ public class AgentCheckoutService {
                 .eq(Buyer::getPhone, external)
                 .last("LIMIT 1"));
         return byPhone == null ? null : byPhone.getId();
+    }
+
+    // ---------------- 下单出车 ----------------
+
+    /**
+     * 下单出车（口径 R-12）：按本次订单的 SKU 删除买家购物车行，未下单的行保留。
+     * 1) Web 车：cart 表目前是 (buyer_id, product_id) 粒度，按本次下单的商品删对应行；
+     * 2) ACP 车：删该买家 acp_cart（Web 同步车 buyer_id=站内 id，智能体建车 buyer_id=外部标识，两种都覆盖）
+     *    下 acp_cart_item 中对应 sku_no 的行。
+     * 只清 ACP 车不保险：Web cart 是同步源，下次 Web 购物车操作会把已下单行同步回 acp_cart_item。
+     */
+    private void clearCartAfterComplete(String externalBuyerId, Long customerId,
+                                        Set<String> skuNos, Set<Long> productIds) {
+        if (productIds != null && !productIds.isEmpty()) {
+            cartMapper.delete(new LambdaQueryWrapper<Cart>()
+                    .eq(Cart::getBuyerId, customerId)
+                    .in(Cart::getProductId, productIds));
+        }
+        if (skuNos == null || skuNos.isEmpty()) {
+            return;
+        }
+        Set<String> buyerKeys = new LinkedHashSet<>();
+        buyerKeys.add(String.valueOf(customerId));
+        if (externalBuyerId != null && !externalBuyerId.isBlank()) {
+            buyerKeys.add(externalBuyerId.trim());
+        }
+        List<AcpCart> carts = acpCartMapper.selectList(new LambdaQueryWrapper<AcpCart>()
+                .in(AcpCart::getBuyerId, buyerKeys));
+        if (carts.isEmpty()) {
+            return;
+        }
+        List<String> cartIds = new ArrayList<>(carts.size());
+        for (AcpCart cart : carts) {
+            cartIds.add(cart.getId());
+        }
+        acpCartItemMapper.delete(new LambdaQueryWrapper<AcpCartItem>()
+                .in(AcpCartItem::getCartId, cartIds)
+                .in(AcpCartItem::getSkuNo, skuNos));
     }
 
     // ---------------- 金额与文本工具 ----------------

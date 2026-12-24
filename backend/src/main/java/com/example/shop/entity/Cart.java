@@ -15,6 +15,8 @@ public class Cart {
     private Long id;
     private Long buyerId;
     private Long productId;
+    /** 所选 SKU 编码；旧数据可能为 null，见 migration-k */
+    private String skuNo;
     /** 数量，>=1 且不超过商品库存 */
     private Integer quantity;
     /** 是否勾选用于结算：1 勾选 / 0 未勾选 */
@@ -28,6 +30,8 @@ public class Cart {
     public void setBuyerId(Long buyerId) { this.buyerId = buyerId; }
     public Long getProductId() { return productId; }
     public void setProductId(Long productId) { this.productId = productId; }
+    public String getSkuNo() { return skuNo; }
+    public void setSkuNo(String skuNo) { this.skuNo = skuNo; }
     public Integer getQuantity() { return quantity; }
     public void setQuantity(Integer quantity) { this.quantity = quantity; }
     public Integer getSelected() { return selected; }

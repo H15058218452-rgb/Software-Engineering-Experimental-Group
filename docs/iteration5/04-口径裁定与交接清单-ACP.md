@@ -16,7 +16,7 @@
 
 ---
 
-## 2. 八条口径裁定（评审可直接念编号）
+## 2. 口径裁定（评审可直接念编号）
 
 | 编号 | 问题 | 裁定 | 理由 |
 | --- | --- | --- | --- |
@@ -28,9 +28,10 @@
 | R-06 | 幂等怎么做 | `idempotency_keys` 表，key+scope 唯一、body 哈希比对、24h TTL、回放补 `Idempotent-Replayed` 头 | 协议要求重试安全，且要能演示重复提交 |
 | R-07 | 内部错误码怎么办 | 对外只返回协议 8 个 code，内部码（40921/40943…）放 `message` | 既满足验收，又保留排错信息 |
 | R-08 | Web 老购物车怎么办 | 新建 `cart`/`cart_item` 作唯一真源，Web 端改调 Cart 接口，前端只存 `cart_id` | 混合流程要求「人加购 → 智能体结算」，`sessionStorage` 无法跨端 |
-| R-09 | 支付与订单边界 | ACP 不处理支付，`complete` 只产 `10 PENDING` 订单，买家回 Web 付款；订单沿用迭代4 的 8 态机 | 不碰资金链路，改动面最小 |
+| R-09 | 支付与订单边界 | ACP 不处理支付，`complete` 产 `15 WAIT_PAY` 订单（`pay_deadline = now + 24h`，超时由 `OrderTimeoutJob` 取消），买家回 Web 付款；订单沿用迭代4 的 8 态机 | 不碰资金链路，改动面最小；`PaymentService` 只认 15 |
 | R-10 | TTL | Cart 7 天、Checkout 24 小时，过期返 404 | 协议未定，我方补齐（见总纲 §7 的 G-02） |
 | R-11 | 收藏/售后是否进 ACP | 都不进 | 协议无对应章节，强塞会偏离验收 |
+| R-12 | `complete` 后购物车怎么处理 | **下单出车**：同事务内按本次订单的 SKU 删除买家 Web `cart` 行与 `acp_cart_item` 行，未下单的行保留 | Web `cart` 是 `acp_cart_item` 的唯一同步源，不清会在买家回 Web 时看到同批商品并重复下单（QA 必当 bug）；只清 ACP 车会被下一次 Web 购物车操作同步回来 |
 
 ---
 

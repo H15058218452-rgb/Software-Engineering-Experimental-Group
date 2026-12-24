@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -51,12 +52,13 @@ public class CartController {
         return ApiResponse.ok(cartService.update(requireBuyerId(authorization), productId, req));
     }
 
-    /** 删除购物车项 */
+    /** 删除购物车项：传 skuNo 只删该规格，不传则删除该商品全部规格（兼容旧前端） */
     @DeleteMapping("/{productId}")
     public ApiResponse<Void> remove(
             @RequestHeader(value = "Authorization", required = false) String authorization,
-            @PathVariable Long productId) {
-        cartService.remove(requireBuyerId(authorization), productId);
+            @PathVariable Long productId,
+            @RequestParam(value = "skuNo", required = false) String skuNo) {
+        cartService.remove(requireBuyerId(authorization), productId, skuNo);
         return ApiResponse.ok();
     }
 

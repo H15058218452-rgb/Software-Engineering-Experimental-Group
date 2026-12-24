@@ -64,16 +64,32 @@ export async function publishProduct(data) {
 }
 
 // 5. 修改库存 (对接后端的 stock-adjust，计算 delta)
-export async function updateStock(productId, newStock, oldStock) {
+//    后端规则（迭代5）：多规格商品必须传 skuNo，缺失会 400「该商品有多个规格，请传 skuNo」；
+//    单规格不传 skuNo，后端按默认 SKU 处理（兼容旧的单规格调用）。
+export async function updateStock(productId, newStock, oldStock, skuNo) {
   const delta = Number(newStock) - Number(oldStock)
-  
-  const payload = { 
+
+  const payload = {
     productId: Number(productId),
     delta: delta,
-    requestId: genRequestId() 
+    requestId: genRequestId()
   }
+  if (skuNo) payload.skuNo = skuNo
   const result = await request.post('/product/stock-adjust', payload)
   return success(normalizeProduct(result), '库存修改成功')
+}
+
+// 5.1 补货（POST /product/restock）：后端只加库存、不改状态；已下架商品补货后仍需手动上架。
+//     与 stock-adjust 一样支持 skuNo，多规格商品必须传。
+export async function restockProduct(productId, quantity, skuNo) {
+  const payload = {
+    productId: Number(productId),
+    quantity: Number(quantity),
+    requestId: genRequestId()
+  }
+  if (skuNo) payload.skuNo = skuNo
+  const result = await request.post('/product/restock', payload)
+  return success(normalizeProduct(result), '补货成功')
 }
 
 // 6. 商品操作（B.1-5 商品状态只有两态：在售 / 已下架）

@@ -92,7 +92,7 @@
             <el-table-column label="操作" width="150" align="center">
               <template #default="{ row }">
                 <div class="op-cell">
-                  <!-- 待支付：去支付（15） -->
+                  <!-- 待支付：去支付（10 ACP 单 / 15 常规单） -->
                   <el-button
                     v-if="isAwaitingPayment(row.status)"
                     link

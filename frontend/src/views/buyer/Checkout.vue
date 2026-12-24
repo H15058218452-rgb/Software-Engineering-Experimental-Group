@@ -76,13 +76,16 @@
             <span class="col-subtotal">小计</span>
           </div>
 
-          <div v-for="item in items" :key="item.productId" class="item-row">
+          <div v-for="item in items" :key="item.cartId || `${item.productId}-${item.skuNo || ''}`" class="item-row">
             <span class="col-goods">
               <span class="thumb">
                 <img v-if="item.image" :src="item.image" alt="商品图片" @error="onImgError" />
                 <span v-else class="thumb-ph">{{ (item.name || '商').slice(0, 1) }}</span>
               </span>
-              <span class="goods-name">{{ item.name }}</span>
+              <span class="goods-name">
+                {{ item.name }}
+                <span v-if="specOf(item)" class="spec-text">{{ specOf(item) }}</span>
+              </span>
             </span>
             <span class="col-price">{{ formatMoney(item.price) }}</span>
             <span class="col-qty">× {{ item.quantity }}</span>
@@ -168,16 +171,15 @@
 
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue'
-import { useRouter, useRoute } from 'vue-router'
+import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Select } from '@element-plus/icons-vue'
 import { getCartList, getAddressList, createAddress, checkoutCart } from '@/api/buyer'
-import { formatMoney } from '@/utils/format'
-import { readCheckoutSelection, clearCheckoutSelection, parseSelectionIds } from '@/utils/cartSession'
+import { formatMoney, formatSpec } from '@/utils/format'
+import { readCheckoutSelection, clearCheckoutSelection } from '@/utils/cartSession'
 import BuyerHeader from '@/components/BuyerHeader.vue'
 
 const router = useRouter()
-const route = useRoute()
 
 const MAX_ADDRESS = 10
 
@@ -188,7 +190,11 @@ const items = ref([])
 const acpCartId = ref('')
 const addressList = ref([])
 const selectedAddressId = ref('')
-const productIds = ref([])
+
+// 规格文案（单规格行为空串）
+function specOf(item) {
+  return formatSpec(item?.specJson)
+}
 
 const addressDialogVisible = ref(false)
 const addressSaving = ref(false)
@@ -229,14 +235,8 @@ function onImgError(e) {
 
 /* ---------------- 数据加载 ---------------- */
 
-// 本次要结算的商品：勾选态走路由 query（?ids=1,2，瞬时、刷新可恢复），
-// 存储里只有 acpCartId，不再放商品列表；老数据（存过 productIds）仍兼容。
-function readPendingSelection() {
-  const fromQuery = parseSelectionIds(route.query.ids)
-  if (fromQuery.length) return fromQuery
-  return readCheckoutSelection().productIds
-}
-
+// 结算范围 = 购物车勾选态（服务端 cart.selected，购物车页勾选时已落库）。
+// 前端不再用 query / sessionStorage 传商品列表，只从 localStorage 恢复 acpCartId。
 function clearPendingSelection() {
   clearCheckoutSelection()
 }
@@ -244,22 +244,19 @@ function clearPendingSelection() {
 async function loadData() {
   loading.value = true
   try {
-    productIds.value = readPendingSelection()
-
     const [cartRes, addrRes] = await Promise.all([getCartList(), getAddressList()])
     const cartItems = cartRes?.list || []
     // 优先用存储里的 cart_id（购物车页写入），后端未给时退化为响应自带的 acpCartId
     acpCartId.value = readCheckoutSelection().cartId || cartRes?.acpCartId || ''
 
-    // 只保留本次勾选的商品；直接从别处进入（没带 ids）时按在售商品全量结算
-    const targets = productIds.value.length
-      ? productIds.value
-      : cartItems.filter(i => i.available !== false).map(i => String(i.productId))
-    // 提交下单时用的是 productIds，兜底后要回写，否则会提交空清单
-    productIds.value = targets
-    items.value = cartItems.filter(i => targets.includes(String(i.productId)))
-    if (!parseSelectionIds(route.query.ids).length && items.value.length) {
-      ElMessage.info('未指定结算商品，已按购物车内全部在售商品结算')
+    // 只结算勾选项；可用性由后端 available 判定，已下架的行勾选会被后端拒绝
+    const chosen = cartItems.filter(i => !!i.selected && i.available !== false)
+    items.value = chosen
+
+    if (!chosen.length) {
+      ElMessage.warning('购物车没有可结算的勾选商品，请先勾选后再结算')
+      router.replace('/buyer/cart')
+      return
     }
 
     addressList.value = addrRes?.list || []
@@ -345,8 +342,8 @@ async function handleSubmit() {
 
   submitting.value = true
   try {
-    // api 层内部：库存校验 → 建单（带 addressId）→ 已下单条目出车
-    const res = await checkoutCart(productIds.value, selectedAddressId.value)
+    // api 层内部：库存校验 → 建单（带 addressId）→ 已下单条目按 productId+skuNo 出车
+    const res = await checkoutCart(items.value, selectedAddressId.value)
     clearPendingSelection()
     ElMessage.success(`下单成功，订单号 ${res.orderNo}`)
     // 下单后进入「待支付」，直接去支付页（C.1-01）
@@ -444,6 +441,7 @@ onMounted(loadData)
   font-size: 15px; color: #333; overflow: hidden; text-overflow: ellipsis;
   display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical;
 }
+.spec-text { display: block; font-size: 12px; color: #999; margin-top: 4px; }
 
 .total-bar {
   display: flex; align-items: center; justify-content: flex-end; gap: 12px;

@@ -150,8 +150,9 @@ CREATE TABLE IF NOT EXISTS intent (
 -- -----------------------------------------------------
 -- 6. 购物车表 cart（迭代 3 / 需求 B2-1）
 --    设计要点：
---    - uk_cart_buyer_product 保证同一买家同一商品只有一条，
+--    - uk_cart_buyer_product_sku 保证同一买家同一商品的同一规格只有一条，
 --      重复加入购物车由业务层累加 quantity
+--    - sku_no 标识所选规格；旧数据可为 NULL，见 migration-k
 --    - selected 标记是否勾选参与结算，列表合计金额只统计勾选项
 --    - quantity >= 1 且不得超过商品库存（业务层校验）
 -- -----------------------------------------------------
@@ -159,12 +160,13 @@ CREATE TABLE IF NOT EXISTS cart (
     id         BIGINT      NOT NULL AUTO_INCREMENT,
     buyer_id   BIGINT      NOT NULL COMMENT '所属买家ID',
     product_id BIGINT      NOT NULL COMMENT '商品ID',
+    sku_no     VARCHAR(64) NULL COMMENT '所选SKU编码；旧数据可为NULL，见 migration-k',
     quantity   INT         NOT NULL DEFAULT 1 COMMENT '数量，>=1 且不超过库存',
     selected   TINYINT     NOT NULL DEFAULT 1 COMMENT '1勾选用于结算 0未勾选',
     created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
     updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
     PRIMARY KEY (id),
-    UNIQUE KEY uk_cart_buyer_product (buyer_id, product_id),
+    UNIQUE KEY uk_cart_buyer_product_sku (buyer_id, product_id, sku_no),
     KEY idx_cart_buyer (buyer_id, created_at)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '购物车表';
 
