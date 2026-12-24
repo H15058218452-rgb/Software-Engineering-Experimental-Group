@@ -1,5 +1,7 @@
 server:
   port: 8080
+  # Nginx 已透传 X-Forwarded-Proto，让 Spring 按外部协议识别 https，避免同源 POST 被当成跨域
+  forward-headers-strategy: framework
 
 spring:
   config:

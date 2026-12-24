@@ -99,7 +99,7 @@ function coverOf(item) {
 }
 
 function getImageUrl(url) {
-  if (!url) return 'https://via.placeholder.com/300x300?text=No+Image'
+  if (!url) return '/no-image.svg'
   if (url.startsWith('http') || url.startsWith('data:')) return url
   // 相对路径：开发环境由 Vite 代理，生产环境由 Nginx 代理，避免 HTTPS 混合内容
   return url.startsWith('/') ? url : `/${url}`
@@ -107,7 +107,7 @@ function getImageUrl(url) {
 
 function handleImageError(e) {
   if (e.target.src.includes('placeholder.com')) return
-  e.target.src = 'https://via.placeholder.com/300x300?text=图片加载失败'
+  e.target.src = '/no-image.svg'
 }
 
 async function loadFavorites() {

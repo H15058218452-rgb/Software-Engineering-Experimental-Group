@@ -183,7 +183,7 @@ function goToDetail(id) {
 function getImageUrl(url) {
   // 如果没传图片，直接返回网络占位图
   if (!url || url.trim() === '') {
-    return 'https://via.placeholder.com/300x300?text=暂无图片'
+    return '/no-image.svg'
   }
   // 完整网络图片或 data URI 直接返回
   if (url.startsWith('http') || url.startsWith('data:')) {
@@ -197,7 +197,7 @@ function getImageUrl(url) {
 function handleImageError(e) {
   // 避免死循环（如果占位图也挂了，就不再替换）
   if (e.target.src.includes('placeholder.com')) return;
-  e.target.src = 'https://via.placeholder.com/300x300?text=图片加载失败'
+  e.target.src = '/no-image.svg'
 }
 // ==========================================
 
