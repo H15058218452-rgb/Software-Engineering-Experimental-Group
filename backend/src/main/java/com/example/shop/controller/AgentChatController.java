@@ -2,6 +2,8 @@ package com.example.shop.controller;
 
 import com.example.shop.auth.JwtUtil;
 import com.example.shop.common.ApiResponse;
+import com.example.shop.common.BizException;
+import com.example.shop.common.ErrorCode;
 import com.example.shop.dto.AgentChatDtos;
 import com.example.shop.service.AgentChatService;
 import jakarta.validation.Valid;
@@ -13,7 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * 商家智能体 Chat 接口（阶段4 · 22783）。
- * 登录态可选：带 token 时按买家身份记录上下文，不带也允许匿名问答（便于平台侧联调）。
+ * 仅登录买家可用：未登录或 token 失效一律 40101，避免公网匿名用户使用生成式 AI 服务。
  */
 @RestController
 @RequestMapping("/api/agent")
@@ -31,15 +33,19 @@ public class AgentChatController {
     public ApiResponse<AgentChatDtos.ChatResponse> chat(
             @RequestHeader(value = "Authorization", required = false) String authorization,
             @Valid @RequestBody AgentChatDtos.ChatRequest req) {
-        resolveBuyerId(authorization);
+        requireBuyerId(authorization);
         return ApiResponse.ok(agentChatService.chat(req));
     }
 
-    /** 仅用于校验 token 是否有效；无 token 时返回 null，不强制登录 */
-    private Long resolveBuyerId(String authorization) {
+    /** Chat 接口要求登录，未携带或失效一律 40101（与购物车同口径） */
+    private Long requireBuyerId(String authorization) {
+        Long buyerId = null;
         if (authorization != null && authorization.startsWith("Bearer ")) {
-            return jwtUtil.parse(authorization.substring(7));
+            buyerId = jwtUtil.parse(authorization.substring(7));
         }
-        return null;
+        if (buyerId == null) {
+            throw new BizException(ErrorCode.UNAUTHORIZED);
+        }
+        return buyerId;
     }
 }
