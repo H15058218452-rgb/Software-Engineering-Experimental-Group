@@ -1,7 +1,7 @@
 <!--
   买家端智能体问答入口（A4-1 / A4-2）。
   头部「问智能体」按钮打开，调用 POST /api/agent/chat。
-  匿名可用；登录后 request 拦截器会自动带 buyer token。
+  仅登录买家可用：未登录点击时提示并跳转登录页，避免公网匿名调用生成式 AI 服务。
 -->
 <template>
   <el-dialog
@@ -74,11 +74,22 @@
 <script setup>
 import { nextTick, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
 import { chatWithAgent } from '@/api/buyer'
 import { formatCentsMoney } from '@/utils/format'
+import { STORAGE_KEYS } from '@/constants/storageKeys'
 
 const visible = defineModel({ type: Boolean, default: false })
 const router = useRouter()
+
+// 合规：智能问答仅对已登录买家开放，公网匿名用户不提供生成式 AI 服务
+watch(visible, (opened) => {
+  if (opened && !localStorage.getItem(STORAGE_KEYS.BUYER_TOKEN)) {
+    visible.value = false
+    ElMessage.warning('请先登录后再使用智能问答')
+    router.push('/buyer/login')
+  }
+})
 
 const SESSION_KEY = 'buyer_agent_session_id'
 const input = ref('')
