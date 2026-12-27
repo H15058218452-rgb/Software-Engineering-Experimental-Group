@@ -54,11 +54,12 @@ const route = useRoute()
 const router = useRouter()
 const chatVisible = ref(false)
 
-// 导航项：首页 / 购物车 / 我的收藏 / 我的订单 / 我的售后
+// 导航项：首页 / 购物车 / 我的收藏 / 到货提醒 / 我的订单 / 我的售后
 const navList = [
   { path: '/buyer/goods', label: '首页' },
   { path: '/buyer/cart', label: '购物车' },
   { path: '/buyer/favorites', label: '我的收藏' },
+  { path: '/buyer/stock-notifies', label: '到货提醒' },
   { path: '/buyer/orders', label: '我的订单' },
   { path: '/buyer/after-sales', label: '我的售后' }
 ]
