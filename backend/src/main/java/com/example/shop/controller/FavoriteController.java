@@ -62,13 +62,14 @@ public class FavoriteController {
         return ApiResponse.ok();
     }
 
-    /** 收藏列表（按收藏时间倒序分页） */
+    /** 收藏列表（按收藏时间倒序分页）；groupId 不传=全部，0=未分组，>0=指定分组 */
     @GetMapping
     public ApiResponse<CommonDtos.PageResult<FavoriteDtos.FavoriteItem>> list(
             @RequestHeader(value = "Authorization", required = false) String authorization,
             @RequestParam(defaultValue = "1") int page,
-            @RequestParam(defaultValue = "10") int pageSize) {
-        return ApiResponse.ok(favoriteService.list(requireBuyerId(authorization), page, pageSize));
+            @RequestParam(defaultValue = "10") int pageSize,
+            @RequestParam(required = false) Long groupId) {
+        return ApiResponse.ok(favoriteService.list(requireBuyerId(authorization), page, pageSize, groupId));
     }
 
     /** 收藏夹全部接口要求登录，未携带或失效一律 40101 */

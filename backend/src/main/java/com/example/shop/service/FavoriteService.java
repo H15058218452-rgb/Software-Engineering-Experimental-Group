@@ -104,13 +104,23 @@ public class FavoriteService {
         return toItem(f, productMapper.selectById(productId), groupName);
     }
 
-    public CommonDtos.PageResult<FavoriteDtos.FavoriteItem> list(Long buyerId, int page, int pageSize) {
+    /**
+     * 收藏列表：不传 groupId = 全部；0 = 未分组；>0 = 指定分组（非本人 / 不存在 → 40401）。
+     */
+    public CommonDtos.PageResult<FavoriteDtos.FavoriteItem> list(Long buyerId, int page, int pageSize, Long groupId) {
         int safePage = Math.max(page, 1);
         int safeSize = Math.min(Math.max(pageSize, 1), 100);
         LambdaQueryWrapper<Favorite> wrapper = new LambdaQueryWrapper<Favorite>()
-                .eq(Favorite::getBuyerId, buyerId)
-                .orderByDesc(Favorite::getCreatedAt)
-                .orderByDesc(Favorite::getId);
+                .eq(Favorite::getBuyerId, buyerId);
+        if (groupId != null) {
+            if (groupId == 0L) {
+                wrapper.isNull(Favorite::getGroupId);
+            } else {
+                favoriteGroupService.requireOwned(buyerId, groupId);
+                wrapper.eq(Favorite::getGroupId, groupId);
+            }
+        }
+        wrapper.orderByDesc(Favorite::getCreatedAt).orderByDesc(Favorite::getId);
         Page<Favorite> result = favoriteMapper.selectPage(new Page<>(safePage, safeSize), wrapper);
         Map<Long, Product> products = loadProducts(result.getRecords());
         Map<Long, String> groupNames = favoriteGroupService.namesOf(buyerId);
