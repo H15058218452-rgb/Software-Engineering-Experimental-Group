@@ -144,6 +144,28 @@ public class StockNotifyService {
                 TimeUtil.format(notify.getNotifiedAt()));
     }
 
+    /**
+     * 卖家库存写路径的统一联动（契约第 5 节）：某 SKU 库存由 ≤0 变为 >0 时，
+     * 把所有 status=0 的订阅置为已到货。必须在库存更新同一事务内调用。
+     *
+     * @return 实际更新的订阅行数（重复补货为 0，无副作用）
+     */
+    public int markArrivedIfRestocked(String skuNo, Integer beforeStock, Integer afterStock) {
+        if (skuNo == null || beforeStock == null || afterStock == null) {
+            return 0;
+        }
+        if (afterStock <= 0 || beforeStock > 0) {
+            return 0;
+        }
+        LocalDateTime now = LocalDateTime.now();
+        return notifyMapper.update(null, new LambdaUpdateWrapper<StockNotify>()
+                .eq(StockNotify::getSkuNo, skuNo)
+                .eq(StockNotify::getStatus, StockNotify.STATUS_WAITING)
+                .set(StockNotify::getStatus, StockNotify.STATUS_ARRIVED)
+                .set(StockNotify::getNotifiedAt, now)
+                .set(StockNotify::getUpdatedAt, now));
+    }
+
     private StockNotify findOne(Long buyerId, String skuNo) {
         return notifyMapper.selectOne(new LambdaQueryWrapper<StockNotify>()
                 .eq(StockNotify::getBuyerId, buyerId)
