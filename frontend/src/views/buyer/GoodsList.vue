@@ -82,18 +82,7 @@
     </main>
 
     <!-- 底部 -->
-    <footer class="footer">
-      <div class="footer-inner">
-        <span>© 2026 ShopMall. All Rights Reserved.</span>
-        <!-- ICP 备案号：工信部要求网站底部展示并链接到备案管理系统 -->
-        <a
-          class="icp-link"
-          href="https://beian.miit.gov.cn/"
-          target="_blank"
-          rel="noopener noreferrer"
-        >浙ICP备2026117594号-1</a>
-      </div>
-    </footer>
+    <BuyerFooter />
   </div>
 </template>
 
@@ -280,9 +269,6 @@ onMounted(() => {
 .pagination-wrap { display: flex; justify-content: center; margin-top: 40px; }
 
 /* 底部 */
-.footer { background: #1a1a1a; color: #666; text-align: center; padding: 30px 0; font-size: 13px; margin-top: auto; }
-.icp-link { display: block; margin-top: 8px; color: #666; text-decoration: none; }
-.icp-link:hover { color: #999; text-decoration: underline; }
 
 /* 响应式调整 */
 @media (max-width: 1024px) { .goods-grid { grid-template-columns: repeat(3, 1fr); } }

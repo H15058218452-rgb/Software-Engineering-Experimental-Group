@@ -128,11 +128,7 @@
     </main>
 
     <!-- 底部 -->
-    <footer class="footer">
-      <div class="footer-inner">
-        <span>© 2026 ShopMall. All Rights Reserved.</span>
-      </div>
-    </footer>
+    <BuyerFooter />
   </div>
 </template>
 
@@ -368,7 +364,6 @@ onMounted(() => {
 }
 
 /* 底部 */
-.footer { background: #1a1a1a; color: #666; text-align: center; padding: 30px 0; font-size: 13px; margin-top: auto; }
 
 /* 响应式 */
 @media (max-width: 900px) {

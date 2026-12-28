@@ -72,11 +72,7 @@
       </div>
     </main>
 
-    <footer class="footer">
-      <div class="footer-inner">
-        <span>© 2026 ShopMall. All Rights Reserved.</span>
-      </div>
-    </footer>
+    <BuyerFooter />
   </div>
 </template>
 
@@ -173,5 +169,4 @@ onMounted(loadList)
 .pagination-wrap { display: flex; justify-content: center; margin-top: 30px; }
 
 /* 底部 */
-.footer { background: #1a1a1a; color: #666; text-align: center; padding: 30px 0; font-size: 13px; margin-top: auto; }
 </style>

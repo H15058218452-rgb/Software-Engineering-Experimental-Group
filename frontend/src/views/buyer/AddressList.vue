@@ -99,11 +99,7 @@
       </template>
     </el-dialog>
 
-    <footer class="footer">
-      <div class="footer-inner">
-        <span>© 2026 ShopMall. All Rights Reserved.</span>
-      </div>
-    </footer>
+    <BuyerFooter />
   </div>
 </template>
 
@@ -316,5 +312,4 @@ onMounted(loadList)
 .switch-tip { font-size: 12px; color: #999; margin-left: 12px; }
 
 /* 底部 */
-.footer { background: #1a1a1a; color: #666; text-align: center; padding: 30px 0; font-size: 13px; margin-top: auto; }
 </style>

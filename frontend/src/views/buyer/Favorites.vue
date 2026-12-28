@@ -139,11 +139,7 @@
     </main>
 
     <!-- 底部 -->
-    <footer class="footer">
-      <div class="footer-inner">
-        <span>© 2026 ShopMall. All Rights Reserved.</span>
-      </div>
-    </footer>
+    <BuyerFooter />
 
     <!-- 新建 / 重命名分组弹窗 -->
     <el-dialog
@@ -556,7 +552,6 @@ onMounted(() => {
 .group-dialog-tip { margin: 10px 0 0; font-size: 12px; color: #999; line-height: 1.6; }
 
 /* 底部 */
-.footer { background: #1a1a1a; color: #666; text-align: center; padding: 30px 0; font-size: 13px; margin-top: auto; }
 
 /* 响应式调整（与商品列表一致） */
 @media (max-width: 1024px) { .fav-grid { grid-template-columns: repeat(3, 1fr); } }
