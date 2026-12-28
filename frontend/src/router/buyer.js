@@ -46,6 +46,13 @@ export default [
     meta: { requiresBuyerAuth: true } // 收藏需登录（B.2-1）
   },
   {
+    // 迭代6 选题4：我的到货提醒（补货提醒列表与取消）
+    path: '/buyer/stock-notifies',
+    name: 'buyer-stock-notifies',
+    component: () => import('@/views/buyer/StockNotifies.vue'),
+    meta: { requiresBuyerAuth: true } // 到货提醒需登录
+  },
+  {
     path: '/buyer/login',
     name: 'buyer-login',
     component: () => import('@/views/buyer/Login.vue')
