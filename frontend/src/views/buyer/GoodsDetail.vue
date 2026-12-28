@@ -165,11 +165,7 @@
     </section>
 
     <!-- 底部 -->
-    <footer class="footer">
-      <div class="footer-inner">
-        <span>© 2026 ShopMall. All Rights Reserved.</span>
-      </div>
-    </footer>
+    <BuyerFooter />
   </div>
 </template>
 
@@ -630,5 +626,4 @@ onMounted(() => {
 .rich-text :deep(img) { max-width: 100%; height: auto; display: block; margin: 10px 0; }
 
 /* 底部 */
-.footer { background: #1a1a1a; color: #666; text-align: center; padding: 30px 0; font-size: 13px; margin-top: auto; }
 </style>
