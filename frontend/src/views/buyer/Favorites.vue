@@ -87,7 +87,7 @@
               <span v-if="item.priceDropped" class="drop-tag">已降价</span>
             </div>
             <div class="fav-info">
-              <h3 class="fav-name">{{ item.name }}</h3>
+              <h3 class="fav-name">{{ item.name || '商品已删除' }}</h3>
 
               <!-- 降价时：现价 + 收藏时价（划线）+ 降幅；未降价只展示现价 -->
               <div v-if="item.priceDropped" class="fav-price-block">
@@ -114,8 +114,9 @@
                   @click.stop
                   @change="val => handleMoveGroup(item, val)"
                 >
+                  <!-- 后端 Long 统一序列化为字符串（如 groupId: "4"），这里转成数字与 groupValue 对齐，否则下拉只显示原始 id 不显示分组名 -->
                   <el-option :value="0" label="未分组" />
-                  <el-option v-for="g in groups" :key="g.groupId" :value="g.groupId" :label="g.name" />
+                  <el-option v-for="g in groups" :key="g.groupId" :value="Number(g.groupId)" :label="g.name" />
                 </el-select>
                 <el-button link type="danger" @click.stop="handleRemove(item)">取消收藏</el-button>
               </div>

@@ -71,9 +71,9 @@
                   {{ item.statusText || (item.status === 1 ? '已到货' : '待到货') }}
                 </span>
               </div>
+              <!-- specText 由后端拼好（如「颜色: 蓝色」）；为空即无规格信息的单规格商品 -->
               <div class="item-spec">
                 <template v-if="item.specText">规格：{{ item.specText }}</template>
-                <template v-else-if="item.skuNo">规格编码：{{ item.skuNo }}</template>
                 <template v-else>单规格</template>
               </div>
               <div class="item-price-row">
