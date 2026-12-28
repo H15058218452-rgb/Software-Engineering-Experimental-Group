@@ -87,7 +87,7 @@
               <span v-if="item.priceDropped" class="drop-tag">已降价</span>
             </div>
             <div class="fav-info">
-              <h3 class="fav-name">{{ item.name }}</h3>
+              <h3 class="fav-name">{{ item.name || '商品已删除' }}</h3>
 
               <!-- 降价时：现价 + 收藏时价（划线）+ 降幅；未降价只展示现价 -->
               <div v-if="item.priceDropped" class="fav-price-block">

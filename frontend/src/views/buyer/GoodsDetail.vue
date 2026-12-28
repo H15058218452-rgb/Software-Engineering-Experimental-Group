@@ -333,13 +333,22 @@ async function loadDetail() {
   }
 }
 
-// 查询当前商品是否已被收藏（收藏上限 200 条，一次拉全即可判断，不额外增接口）
+// 查询当前商品是否已被收藏。
+// 对齐后端契约：收藏上限 200 条，但分页接口 pageSize 上限 100，所以按每页 100 最多翻 2 页
 async function loadFavoriteState() {
   if (!isLoggedIn.value || !productId) return
   try {
-    const res = await getFavoriteList({ page: 1, size: 200 })
-    const list = res?.list || []
-    isFavorited.value = list.some(item => String(item.productId) === String(productId))
+    for (let page = 1; page <= 2; page++) {
+      const res = await getFavoriteList({ page, size: 100 })
+      const list = res?.list || []
+      if (list.some(item => String(item.productId) === String(productId))) {
+        isFavorited.value = true
+        return
+      }
+      // 当前页不足 100 条，说明已经翻完
+      if (list.length < 100) break
+    }
+    isFavorited.value = false
   } catch (e) {
     /* 收藏状态查询失败不影响主流程，静默处理 */
   }
