@@ -100,13 +100,43 @@ public class StockNotifyService {
 
     @Transactional
     public void cancel(Long buyerId, Long productId, String skuNo) {
-        ResolvedSku resolved = resolve(productId, skuNo);
+        // 取消不校验 SKU 是否在架：SKU 下架后订阅仍应能取消，否则列表里会留下删不掉的记录
+        String targetSkuNo = resolveSkuNoForCancel(productId, skuNo);
         int rows = notifyMapper.delete(new LambdaQueryWrapper<StockNotify>()
                 .eq(StockNotify::getBuyerId, buyerId)
-                .eq(StockNotify::getSkuNo, resolved.skuNo()));
+                .eq(StockNotify::getSkuNo, targetSkuNo));
         if (rows == 0) {
             throw notFound("未订阅到货提醒");
         }
+    }
+
+    /**
+     * 取消订阅用的 SKU 解析：只校验商品存在、规格存在且属于该商品，忽略下架状态与库存。
+     */
+    private String resolveSkuNoForCancel(Long productId, String skuNo) {
+        if (productId == null) {
+            throw paramError("参数错误");
+        }
+        Product product = productMapper.selectById(productId);
+        if (product == null) {
+            throw notFound("商品不存在");
+        }
+        if (skuNo != null && !skuNo.isBlank()) {
+            Sku sku = skuMapper.selectOne(new LambdaQueryWrapper<Sku>().eq(Sku::getSkuNo, skuNo.trim()));
+            if (sku == null || !Objects.equals(sku.getProductId(), productId)) {
+                throw notFound("商品规格不存在");
+            }
+            return sku.getSkuNo();
+        }
+        List<Sku> skus = skuMapper.selectList(new LambdaQueryWrapper<Sku>()
+                .eq(Sku::getProductId, productId));
+        if (skus.size() > 1) {
+            throw paramError("多规格商品请指定规格");
+        }
+        if (skus.size() == 1) {
+            return skus.get(0).getSkuNo();
+        }
+        return "P-" + productId;
     }
 
     public CommonDtos.PageResult<StockNotifyDtos.StockNotifyItem> list(Long buyerId, Integer status,
