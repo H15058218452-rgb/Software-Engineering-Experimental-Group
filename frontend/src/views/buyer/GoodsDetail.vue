@@ -54,7 +54,7 @@
                   type="button"
                   class="spec-option"
                   :class="{ active: selectedSkuNo === s.skuNo, 'is-soldout': Number(s.stock) <= 0 }"
-                  :disabled="Number(s.stock) <= 0"
+                  :title="Number(s.stock) <= 0 ? '该规格缺货，选中后可订阅到货提醒' : ''"
                   @click="selectSku(s)"
                 >
                   {{ formatSpec(s.specJson) || s.skuNo }}
@@ -72,6 +72,54 @@
             </div>
             <div v-else-if="Number(displayStock) <= 0" class="tips error-tip">
               该规格已售罄
+            </div>
+
+            <!-- 迭代6 选题4：按当前规格展示到货提醒 / 已订阅 / 已到货 -->
+            <!-- 多规格未选时整块不展示；单规格可直接对唯一 SKU 订阅 -->
+            <div v-if="showNotifyArea" class="notify-row">
+              <!-- 已到货：有库存可直接买；若补货后再次缺货，提供「重新提醒」 -->
+              <template v-if="notifyStatus === 1">
+                <span class="arrived-badge">已到货</span>
+                <span v-if="currentStock > 0" class="notify-hint">该规格已补货，可以直接加入购物车</span>
+                <template v-else>
+                  <span class="notify-hint">当前再次缺货，可重新订阅到货提醒</span>
+                  <button
+                    type="button"
+                    class="notify-btn"
+                    :disabled="notifySubmitting"
+                    @click="handleSubscribeNotify()"
+                  >
+                    {{ notifySubmitting ? '提交中...' : '重新提醒' }}
+                  </button>
+                </template>
+              </template>
+
+              <!-- 当前缺货 -->
+              <template v-else-if="currentStock <= 0">
+                <template v-if="notifyState && notifyState.subscribed">
+                  <span class="subscribed-tag">已订阅到货提醒</span>
+                  <span class="notify-hint">卖家补货后会在这里显示「已到货」</span>
+                  <button
+                    type="button"
+                    class="notify-link"
+                    :disabled="notifySubmitting"
+                    @click="handleCancelNotify"
+                  >
+                    取消提醒
+                  </button>
+                </template>
+                <template v-else>
+                  <button
+                    type="button"
+                    class="notify-btn"
+                    :disabled="notifySubmitting"
+                    @click="handleSubscribeNotify()"
+                  >
+                    {{ notifySubmitting ? '提交中...' : '到货提醒' }}
+                  </button>
+                  <span class="notify-hint">该规格暂时缺货，订阅后补货会提示「已到货」</span>
+                </template>
+              </template>
             </div>
 
             <!-- 购买数量（同款可买多件，单条上限 99 件） -->
@@ -128,8 +176,17 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
-import { getProductDetail, addToCart, addFavorite, removeFavorite, getFavoriteList } from '@/api/buyer'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import {
+  getProductDetail,
+  addToCart,
+  addFavorite,
+  removeFavorite,
+  getFavoriteList,
+  checkStockNotify,
+  subscribeStockNotify,
+  cancelStockNotify
+} from '@/api/buyer'
 import { STORAGE_KEYS } from '@/constants/storageKeys'
 import { formatMoney, formatSpec } from '@/utils/format'
 import { pushPendingCart } from '@/utils/pendingCart'
@@ -146,6 +203,13 @@ const error = ref('')
 const quantity = ref(1)
 const adding = ref(false)
 const isFavorited = ref(false)
+
+// 迭代6 选题4：到货提醒状态
+// notifyState 来自 GET /buyer/stock-notifies/check：{ subscribed, status(0待到货/1已到货), statusText, stock, arrivedAt }
+const notifyState = ref(null)
+const notifySubmitting = ref(false)
+// 请求序号：快速切换规格时丢弃过期响应，避免状态串到别的规格上
+let notifyReqSeq = 0
 
 const isLoggedIn = computed(() => !!localStorage.getItem(STORAGE_KEYS.BUYER_TOKEN))
 
@@ -207,11 +271,29 @@ const addBtnText = computed(() => {
   return '加入购物车'
 })
 
-// 选择规格：切换后如果数量超过该规格库存，自动收敛到上限
+// 当前选中规格库存（未选规格的多规格商品在展示提醒区前已被拦截）
+const currentStock = computed(() => Number(displayStock.value || 0))
+
+// 到货提醒状态：null 未查询，0 待到货，1 已到货
+const notifyStatus = computed(() => (notifyState.value ? notifyState.value.status : null))
+
+// 是否展示到货提醒区域：在售 &&（单规格或已选规格）&&（缺货 或 已到货）
+const showNotifyArea = computed(() => {
+  if (!product.value || !isOnSale.value) return false
+  if (hasSpecs.value && !selectedSkuNo.value) return false
+  if (notifyStatus.value === 1) return true
+  return currentStock.value <= 0
+})
+
+// 选择规格：切换后如果数量超过该规格库存，自动收敛到上限。
+// 迭代6：缺货规格也允许选中（选中后用于订阅到货提醒，加购仍由 canBuy 拦截）。
 function selectSku(sku) {
-  if (Number(sku?.stock) <= 0) return
+  if (!sku?.skuNo || selectedSkuNo.value === sku.skuNo) return
   selectedSkuNo.value = sku.skuNo
   if (quantity.value > maxQuantity.value) quantity.value = maxQuantity.value
+  // 规格切换后订阅状态按规格独立，先清空再按新规格查一次
+  notifyState.value = null
+  loadNotifyState()
 }
 
 // 状态映射：两态口径
@@ -241,6 +323,9 @@ async function loadDetail() {
     if (!product.value.images && product.value.imageUrl) {
       product.value.images = [product.value.imageUrl]
     }
+    // 详情就绪后按当前规格查一次订阅状态（多规格未选时不发请求）
+    notifyState.value = null
+    loadNotifyState()
   } catch (e) {
     error.value = e.message || '加载失败'
   } finally {
@@ -263,6 +348,86 @@ async function loadFavoriteState() {
 // 未登录统一引导登录，并记住回跳页面
 function redirectToLogin() {
   router.push({ path: '/buyer/login', query: { redirect: route.fullPath } })
+}
+
+// ================= 迭代6 选题4：到货提醒 =================
+// 查询当前规格订阅状态；未登录不调用（点击按钮时再引导登录）
+async function loadNotifyState() {
+  const seq = ++notifyReqSeq
+  if (!isLoggedIn.value || !product.value || !isOnSale.value) {
+    notifyState.value = null
+    return
+  }
+  if (hasSpecs.value && !selectedSkuNo.value) {
+    notifyState.value = null
+    return
+  }
+  try {
+    const skuNo = hasSpecs.value ? selectedSkuNo.value : ''
+    const res = await checkStockNotify(productId, skuNo)
+    if (seq !== notifyReqSeq) return
+    notifyState.value = res || null
+  } catch (e) {
+    // 订阅状态查询失败不影响详情主流程，按未订阅展示
+    if (seq === notifyReqSeq) notifyState.value = null
+  }
+}
+
+// 当前规格对应的 skuNo（单规格留空，由后端解析唯一 SKU）
+function currentSkuNo() {
+  return hasSpecs.value ? selectedSkuNo.value : ''
+}
+
+// 订阅到货提醒 / 重新提醒
+async function handleSubscribeNotify() {
+  if (notifySubmitting.value) return
+  if (!isLoggedIn.value) {
+    ElMessage.warning('请先登录后再订阅到货提醒')
+    redirectToLogin()
+    return
+  }
+  if (hasSpecs.value && !selectedSkuNo.value) {
+    ElMessage.warning('请先选择商品规格')
+    return
+  }
+  notifySubmitting.value = true
+  try {
+    await subscribeStockNotify(productId, currentSkuNo())
+    ElMessage.success('已订阅到货提醒，卖家补货后会显示「已到货」')
+    await loadNotifyState()
+  } catch (e) {
+    // 40001 有库存/请指定规格、40401 规格不存在等：直接展示后端 message
+    ElMessage.error(e.message || '订阅到货提醒失败')
+    // 库存或规格可能已变化，重新核对一次状态
+    loadNotifyState()
+  } finally {
+    notifySubmitting.value = false
+  }
+}
+
+// 取消到货提醒（二次确认）
+async function handleCancelNotify() {
+  if (notifySubmitting.value) return
+  try {
+    await ElMessageBox.confirm('确定取消该规格的到货提醒吗？取消后卖家补货将不再提示。', '取消提醒', {
+      confirmButtonText: '确定取消',
+      cancelButtonText: '再想想',
+      type: 'warning'
+    })
+  } catch {
+    return
+  }
+  notifySubmitting.value = true
+  try {
+    await cancelStockNotify(productId, currentSkuNo())
+    ElMessage.success('已取消到货提醒')
+    await loadNotifyState()
+  } catch (e) {
+    ElMessage.error(e.message || '取消到货提醒失败')
+    loadNotifyState()
+  } finally {
+    notifySubmitting.value = false
+  }
 }
 
 // 加入购物车
@@ -391,9 +556,36 @@ onMounted(() => {
 }
 .spec-option:hover:not(:disabled) { border-color: #e60012; color: #e60012; }
 .spec-option.active { border-color: #e60012; color: #e60012; background: #fff5f5; }
-.spec-option.is-soldout { color: #bbb; background: #f7f7f7; border-color: #eee; cursor: not-allowed; }
-.spec-soldout { font-size: 11px; color: #bbb; }
+.spec-option.is-soldout { color: #999; background: #f7f7f7; border-color: #eee; }
+/* 迭代6：缺货规格允许选中（用于订阅到货提醒），选中态照常高亮 */
+.spec-option.is-soldout.active { border-color: #e60012; color: #e60012; background: #fff5f5; }
+.spec-soldout { font-size: 11px; color: #999; }
 .tips.spec-tip { color: #999; background: #f7f7f7; }
+
+/* 迭代6：到货提醒区域 */
+.notify-row {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 10px;
+  margin-bottom: 16px; padding: 10px 12px; font-size: 13px;
+  background: #fff8f0; border: 1px solid #ffe2c2; border-radius: 2px;
+}
+.arrived-badge {
+  display: inline-block; padding: 2px 10px; background: #e60012; color: #fff;
+  font-size: 12px; font-weight: 500; border-radius: 2px;
+}
+.subscribed-tag { color: #e60012; font-weight: 500; }
+.notify-hint { color: #999; font-size: 12px; }
+.notify-btn {
+  padding: 7px 16px; border: 1px solid #e60012; background: #fff; color: #e60012;
+  font-size: 13px; cursor: pointer; border-radius: 2px; transition: all 0.15s;
+}
+.notify-btn:hover:not(:disabled) { background: #e60012; color: #fff; }
+.notify-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+.notify-link {
+  border: none; background: none; color: #999; font-size: 12px;
+  cursor: pointer; text-decoration: underline; padding: 0;
+}
+.notify-link:hover:not(:disabled) { color: #e60012; }
+.notify-link:disabled { opacity: 0.6; cursor: not-allowed; }
 
 /* 数量选择 */
 .qty-row { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
