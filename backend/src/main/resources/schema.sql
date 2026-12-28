@@ -105,14 +105,46 @@ CREATE TABLE IF NOT EXISTS cart (
 
 -- 收藏表（需求 B2-2）：同一买家 + 商品唯一
 CREATE TABLE IF NOT EXISTS favorite (
-    id         BIGINT      NOT NULL AUTO_INCREMENT,
-    buyer_id   BIGINT      NOT NULL COMMENT '所属买家ID',
-    product_id BIGINT      NOT NULL COMMENT '商品ID',
-    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    id             BIGINT        NOT NULL AUTO_INCREMENT,
+    buyer_id       BIGINT        NOT NULL COMMENT '所属买家ID',
+    product_id     BIGINT        NOT NULL COMMENT '商品ID',
+    group_id       BIGINT        NULL COMMENT '所属分组ID；NULL=未分组',
+    snapshot_price DECIMAL(10,2) NULL COMMENT '收藏时的价格快照',
+    created_at     DATETIME(3)   NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
     PRIMARY KEY (id),
     UNIQUE KEY uk_favorite_buyer_product (buyer_id, product_id),
-    KEY idx_favorite_buyer (buyer_id, created_at)
+    KEY idx_favorite_buyer (buyer_id, created_at),
+    KEY idx_favorite_buyer_group (buyer_id, group_id)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '收藏表';
+
+-- 收藏分组（迭代 6 · 个性化功能）
+CREATE TABLE IF NOT EXISTS favorite_group (
+    id         BIGINT      NOT NULL AUTO_INCREMENT,
+    buyer_id   BIGINT      NOT NULL COMMENT '所属买家ID',
+    name       VARCHAR(20) NOT NULL COMMENT '分组名称',
+    sort_order INT         NOT NULL DEFAULT 0 COMMENT '排序值，本期固定 0',
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_favorite_group_buyer_name (buyer_id, name),
+    KEY idx_favorite_group_buyer (buyer_id, sort_order)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '收藏分组表';
+
+-- 到货提醒订阅（迭代 6 · 个性化功能）
+CREATE TABLE IF NOT EXISTS stock_notify (
+    id          BIGINT      NOT NULL AUTO_INCREMENT,
+    buyer_id    BIGINT      NOT NULL COMMENT '所属买家ID',
+    product_id  BIGINT      NOT NULL COMMENT '商品ID',
+    sku_no      VARCHAR(64) NOT NULL COMMENT 'SKU 编码，旧商品用 P-{productId}',
+    status      TINYINT     NOT NULL DEFAULT 0 COMMENT '0待到货 1已到货',
+    created_at  DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    updated_at  DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+    notified_at DATETIME(3) NULL COMMENT '置为已到货的时间',
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_stock_notify_buyer_sku (buyer_id, sku_no),
+    KEY idx_stock_notify_sku_status (sku_no, status),
+    KEY idx_stock_notify_buyer_status (buyer_id, status, created_at)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '到货提醒订阅表';
 
 -- 买家收货地址簿（挑战需求 C2-1）：字段与《接口契约-挑战需求C》一致
 CREATE TABLE IF NOT EXISTS address (

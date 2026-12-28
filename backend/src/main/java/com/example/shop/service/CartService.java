@@ -188,6 +188,10 @@ public class CartService {
                 Favorite f = new Favorite();
                 f.setBuyerId(buyerId);
                 f.setProductId(row.getProductId());
+                // 迭代 6：转收藏同样写价格快照，默认未分组
+                Product snapshotProduct = productMapper.selectById(row.getProductId());
+                f.setSnapshotPrice(snapshotProduct == null ? null : snapshotProduct.getPrice());
+                f.setGroupId(null);
                 f.setCreatedAt(LocalDateTime.now());
                 favoriteMapper.insert(f);
                 moved++;
