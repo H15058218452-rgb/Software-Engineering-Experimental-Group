@@ -33,8 +33,10 @@
         <template #default="{ row }">{{ formatTime(row.offShelfTime) }}</template>
       </el-table-column>
 
-      <el-table-column label="操作" width="200" align="center">
+      <el-table-column label="操作" width="260" align="center">
         <template #default="{ row }">
+          <!-- 库存为 0 的已下架商品可先补货（0→>0），再到「历史管理」重新上架 -->
+          <el-button type="primary" link @click="openRestock(row)">补货</el-button>
           <!-- 已下架商品的重新上架入口只在历史管理里（商品管理只列在售） -->
           <el-button v-if="row.stock > 0" type="success" link @click="shelfOn(row)">重新上架</el-button>
           <el-button type="primary" link @click="openIntents(row)">查看历史意向</el-button>
@@ -69,6 +71,9 @@
       </el-table>
       <el-empty v-if="!intentLoading && intentList.length === 0" description="该商品暂无历史意向" />
     </el-dialog>
+
+    <!-- 补货弹窗：已下架且库存为 0 的商品补货后，列表刷新即可出现「重新上架」 -->
+    <RestockDialog v-model="restockVisible" :product="restockRow" @success="load" />
   </div>
 </template>
 
@@ -76,6 +81,7 @@
 import { computed, ref, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { getHistoryProducts, getHistoryIntents, operateProduct } from '@/api/seller'
+import RestockDialog from './RestockDialog.vue'
 
 const list = ref([])
 const page = ref(1)
@@ -87,6 +93,14 @@ const dialogVisible = ref(false)
 const currentProduct = ref(null)
 const intentList = ref([])
 const intentLoading = ref(false)
+
+// 补货弹窗（已下架且库存为 0 的商品走这里补货，补到 >0 后可点「重新上架」）
+const restockVisible = ref(false)
+const restockRow = ref(null)
+const openRestock = (row) => {
+  restockRow.value = row
+  restockVisible.value = true
+}
 
 const totalPages = computed(() => Math.max(1, Math.ceil(total.value / size)))
 
