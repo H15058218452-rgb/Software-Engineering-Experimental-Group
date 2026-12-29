@@ -24,6 +24,8 @@
         <router-link to="/buyer/goods">返回首页</router-link>
       </div>
     </div>
+    <!-- 底部 -->
+    <BuyerFooter />
   </div>
 </template>
 
@@ -102,7 +104,7 @@ async function handleLogin() {
 .auth-page { 
   min-height: 100vh; 
   display: flex; 
-  justify-content: center; 
+  flex-direction: column; 
   align-items: center; 
   background: #f5f5f5; 
 }
@@ -111,6 +113,7 @@ async function handleLogin() {
   background: #fff; 
   padding: 40px; 
   box-shadow: 0 4px 20px rgba(0,0,0,0.05); 
+  margin: auto 0; 
 }
 h2 { 
   text-align: center; 

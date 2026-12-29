@@ -51,19 +51,31 @@ function adaptCartList(res) {
   }
 }
 
+// 迭代6 选题3：收藏项新增分组与降价快照字段，统一在这里补全
 function adaptFavoriteItem(i) {
   return {
+    favoriteId: i.favoriteId,
     productId: String(i.productId),
     name: i.productName,
     image: i.imageUrl,
     price: i.price,
     available: i.available !== false,
-    createdAt: i.createdAt
+    createdAt: i.createdAt,
+    productStatus: i.productStatus,
+    productStatusText: i.productStatusText,
+    // groupId=null 表示未分组；兼容后端缺字段的过渡情况
+    groupId: i.groupId ?? null,
+    groupName: i.groupName ?? null,
+    snapshotPrice: i.snapshotPrice ?? null,
+    priceDropped: i.priceDropped === true,
+    priceDropAmount: i.priceDropAmount ?? null
   }
 }
 
 function adaptFavoriteList(res) {
   return {
+    page: res?.page ?? 1,
+    pageSize: res?.pageSize ?? 10,
     total: res?.total ?? 0,
     list: ((res && res.list) || []).map(adaptFavoriteItem)
   }
@@ -96,26 +108,124 @@ export function getCategories() {
   return request.get('/category/tree')
 }
 
-// ================= 收藏（B.2-1） =================
+// ================= 收藏（B.2-1 / 迭代6 选题3） =================
 // 后端实际路径：/api/buyer/favorites（复数）
-export function addFavorite(productId) {
-  return request.post('/buyer/favorites', { productId: Number(productId) })
+// 迭代6：可选 groupId（须为本人分组）；不传/不填即未分组（由后端决定）
+export function addFavorite(productId, groupId) {
+  const body = { productId: Number(productId) }
+  if (groupId !== undefined && groupId !== null && groupId !== '') body.groupId = Number(groupId)
+  return request.post('/buyer/favorites', body)
 }
 
 export function removeFavorite(productId) {
   return request.delete(`/buyer/favorites/${encodeURIComponent(productId)}`)
 }
 
-// 收藏列表：页面传 { page, size }，后端参数名是 pageSize
+// 收藏列表：页面传 { page, size, groupId }，后端参数名是 pageSize；
+// groupId 不传=全部、0=未分组、>0=指定分组
 export function getFavoriteList(params = {}) {
-  return request
-    .get('/buyer/favorites', {
-      params: {
-        page: Number(params.page) || 1,
-        pageSize: Number(params.size || params.pageSize) || 10
-      }
-    })
-    .then(adaptFavoriteList)
+  const query = {
+    page: Number(params.page) || 1,
+    pageSize: Number(params.size || params.pageSize) || 10
+  }
+  if (params.groupId !== undefined && params.groupId !== null && params.groupId !== '') {
+    query.groupId = Number(params.groupId)
+  }
+  return request.get('/buyer/favorites', { params: query }).then(adaptFavoriteList)
+}
+
+// ================= 收藏分组（迭代6 选题3，需买家登录） =================
+// 收藏分组概览：{ totalCount, ungroupedCount, priceDroppedCount, list:[{groupId,name,favoriteCount,...}] }
+export function getFavoriteGroups() {
+  return request.get('/buyer/favorite-groups')
+}
+
+// 新建分组：body { name }
+export function createFavoriteGroup(data) {
+  return request.post('/buyer/favorite-groups', { name: String(data?.name ?? '').trim() })
+}
+
+// 重命名分组：body { name }
+export function renameFavoriteGroup(groupId, data) {
+  return request.put(`/buyer/favorite-groups/${encodeURIComponent(groupId)}`, {
+    name: String(data?.name ?? '').trim()
+  })
+}
+
+// 删除分组：组内收藏回到未分组（不会取消收藏）
+export function deleteFavoriteGroup(groupId) {
+  return request.delete(`/buyer/favorite-groups/${encodeURIComponent(groupId)}`)
+}
+
+// 移动收藏到分组：groupId 传 null 表示移回未分组
+export function moveFavoriteGroup(productId, groupId) {
+  return request.put(`/buyer/favorites/${encodeURIComponent(productId)}/group`, {
+    groupId: groupId === undefined || groupId === null ? null : Number(groupId)
+  })
+}
+
+// ================= 到货提醒（迭代6 选题4，需买家登录） =================
+// 列表项字段统一转一下：后端已按契约返回，这里只做兜底与类型归一
+function adaptStockNotifyItem(i) {
+  return {
+    notifyId: i.notifyId,
+    productId: String(i.productId),
+    productName: i.productName || '商品已删除',
+    imageUrl: i.imageUrl || '',
+    skuNo: i.skuNo || '',
+    specText: i.specText || '',
+    price: i.price ?? null,
+    stock: Number(i.stock ?? 0),
+    productStatus: i.productStatus,
+    productStatusText: i.productStatusText || '',
+    available: i.available === true,
+    status: Number(i.status),
+    statusText: i.statusText || (Number(i.status) === 1 ? '已到货' : '待到货'),
+    subscribedAt: i.subscribedAt || '',
+    arrivedAt: i.arrivedAt || null
+  }
+}
+
+function adaptStockNotifyList(res) {
+  return {
+    page: res?.page ?? 1,
+    pageSize: res?.pageSize ?? 10,
+    total: res?.total ?? 0,
+    list: ((res && res.list) || []).map(adaptStockNotifyItem)
+  }
+}
+
+// 我的到货提醒列表：params { status(0/1，不传=全部), page, pageSize }
+export function getStockNotifies(params = {}) {
+  const query = {
+    page: Number(params.page) || 1,
+    pageSize: Number(params.pageSize || params.size) || 10
+  }
+  if (params.status !== undefined && params.status !== null && params.status !== '') {
+    query.status = Number(params.status)
+  }
+  return request.get('/buyer/stock-notifies', { params: query }).then(adaptStockNotifyList)
+}
+
+// 订阅到货提醒：多规格必须带 skuNo；单规格可省略由后端解析
+export function subscribeStockNotify(productId, skuNo = '') {
+  const body = { productId: Number(productId) }
+  if (skuNo) body.skuNo = skuNo
+  return request.post('/buyer/stock-notifies', body).then(adaptStockNotifyItem)
+}
+
+// 取消到货提醒：DELETE /buyer/stock-notifies/{productId}?skuNo=xxx
+export function cancelStockNotify(productId, skuNo = '') {
+  const config = {}
+  if (skuNo) config.params = { skuNo }
+  return request.delete(`/buyer/stock-notifies/${encodeURIComponent(productId)}`, config)
+}
+
+// 查询当前规格订阅状态：{ subscribed, status, statusText, stock, arrivedAt }
+export function checkStockNotify(productId, skuNo = '') {
+  const params = { productId: Number(productId) }
+  if (skuNo) params.skuNo = skuNo
+  return request.get('/buyer/stock-notifies/check', { params })
 }
 
 // ================= 购物车（B.2-2 / 迭代5 多规格） =================
@@ -442,6 +552,21 @@ export async function uploadAfterSaleImage(file) {
   const url = typeof res === 'string' ? res : res?.url
   if (!url) return Promise.reject({ code: 50000, message: '图片上传失败' })
   return { url }
+}
+
+// ================= 商家智能体问答（A4-1 / A4-2） =================
+/**
+ * 买家端问答入口 POST /api/agent/chat
+ * 入参 { sessionId, message }；不传 sessionId 时后端会自动生成。
+ * 返回 { sessionId, reply, products, model }，products 金额单位是分。
+ * 匿名可用；已登录时 request 拦截器会自动带 buyer token。
+ */
+export function chatWithAgent({ sessionId, message } = {}) {
+  return request.post(
+    '/agent/chat',
+    { sessionId, message },
+    { timeout: 30000 }
+  )
 }
 
 // ================= 已下线：购买意向（迭代 3 起由订单取代，仅保留兼容） =================

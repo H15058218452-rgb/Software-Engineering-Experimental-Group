@@ -32,7 +32,13 @@ public class WebConfig implements WebMvcConfigurer {
     @Override
     public void addCorsMappings(CorsRegistry registry) {
         registry.addMapping("/**")
-                .allowedOriginPatterns("*")
+                .allowedOriginPatterns(
+                        "http://localhost:5173",
+                        "http://localhost:5174",
+                        "http://47.99.109.36",
+                        "https://campusreuse.online",
+                        "https://www.campusreuse.online",
+                        "*")
                 .allowedMethods("*")
                 .allowedHeaders("*")
                 .allowCredentials(true)

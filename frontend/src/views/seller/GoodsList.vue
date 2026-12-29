@@ -12,7 +12,7 @@
     <el-table :data="productList" style="width: 100%" border v-loading="loading">
       <el-table-column label="图片" width="100" align="center">
         <template #default="{ row }">
-          <img :src="row.image || 'https://via.placeholder.com/60'" style="width: 60px; height: 60px; object-fit: contain;" />
+          <img :src="row.image || '/no-image.svg'" style="width: 60px; height: 60px; object-fit: contain;" />
         </template>
       </el-table-column>
       
@@ -29,12 +29,13 @@
       </el-table-column>
       
       <!-- 库存列 -->
-      <el-table-column label="库存" width="140" align="center">
+      <el-table-column label="库存" width="170" align="center">
         <template #default="{ row }">
           <span :style="{ color: row.stock === 0 ? 'red' : 'green', fontWeight: 'bold' }">
             {{ row.stock }}
           </span>
           <el-button link type="primary" size="small" @click="openStockDialog(row)">修改</el-button>
+          <el-button link type="success" size="small" @click="openRestockDialog(row)">补货</el-button>
         </template>
       </el-table-column>
 
@@ -101,6 +102,9 @@
         <el-button type="primary" :loading="stockDialog.saving" @click="confirmStock">确定</el-button>
       </template>
     </el-dialog>
+
+    <!-- 补货弹窗：复用既有 POST /product/restock（单款式整件补货 / 多款式按 skuNo 逐个补货） -->
+    <RestockDialog v-model="restockDialog.visible" :product="restockDialog.product" @success="loadData" />
   </div>
 </template>
 
@@ -109,6 +113,7 @@ import { ref, onMounted, reactive } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { getProductList, operateProduct, updateStock, getGoodsDetail } from '@/api/seller'
+import RestockDialog from './RestockDialog.vue'
 
 const router = useRouter()
 const productList = ref([])
@@ -124,6 +129,17 @@ const stockDialog = reactive({
   skus: [],
   saving: false
 })
+
+// 补货弹窗：与「修改库存」并存，入口对应既有 POST /product/restock
+const restockDialog = reactive({
+  visible: false,
+  product: null
+})
+
+const openRestockDialog = (row) => {
+  restockDialog.product = row
+  restockDialog.visible = true
+}
 
 // 款式显示：specJson 是 {"颜色":"黑","容量":"500ml"}，拼成「颜色=黑；容量=500ml」
 const specText = (spec) => {

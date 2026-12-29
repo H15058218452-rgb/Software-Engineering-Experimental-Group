@@ -82,11 +82,7 @@
     </main>
 
     <!-- 底部 -->
-    <footer class="footer">
-      <div class="footer-inner">
-        <span>© 2026 ShopMall. All Rights Reserved.</span>
-      </div>
-    </footer>
+    <BuyerFooter />
   </div>
 </template>
 
@@ -183,21 +179,21 @@ function goToDetail(id) {
 function getImageUrl(url) {
   // 如果没传图片，直接返回网络占位图
   if (!url || url.trim() === '') {
-    return 'https://via.placeholder.com/300x300?text=暂无图片'
+    return '/no-image.svg'
   }
-  // 如果是完整的网络图片直接返回
-  if (url.startsWith('http')) {
+  // 完整网络图片或 data URI 直接返回
+  if (url.startsWith('http') || url.startsWith('data:')) {
     return url
   }
-  // 如果是相对路径，拼上后端的 8080 地址
-  return `http://localhost:8080/${url.startsWith('/') ? url.slice(1) : url}`
+  // 相对路径：开发环境由 Vite 代理，生产环境由 Nginx 代理，避免 HTTPS 混合内容
+  return url.startsWith('/') ? url : `/${url}`
 }
 
 // 处理图片加载失败（比如后端图片路径不对、图片被删了）
 function handleImageError(e) {
   // 避免死循环（如果占位图也挂了，就不再替换）
   if (e.target.src.includes('placeholder.com')) return;
-  e.target.src = 'https://via.placeholder.com/300x300?text=图片加载失败'
+  e.target.src = '/no-image.svg'
 }
 // ==========================================
 
@@ -273,7 +269,6 @@ onMounted(() => {
 .pagination-wrap { display: flex; justify-content: center; margin-top: 40px; }
 
 /* 底部 */
-.footer { background: #1a1a1a; color: #666; text-align: center; padding: 30px 0; font-size: 13px; margin-top: auto; }
 
 /* 响应式调整 */
 @media (max-width: 1024px) { .goods-grid { grid-template-columns: repeat(3, 1fr); } }

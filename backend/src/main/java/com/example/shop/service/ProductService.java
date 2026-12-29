@@ -55,16 +55,18 @@ public class ProductService {
     private final CategoryService categoryService;
     private final ProductQueryService queryService;
     private final ObjectMapper objectMapper;
+    private final StockNotifyService stockNotifyService;
 
     public ProductService(ProductMapper productMapper, IntentMapper intentMapper, SkuMapper skuMapper,
                           CategoryService categoryService, ProductQueryService queryService,
-                          ObjectMapper objectMapper) {
+                          ObjectMapper objectMapper, StockNotifyService stockNotifyService) {
         this.productMapper = productMapper;
         this.intentMapper = intentMapper;
         this.skuMapper = skuMapper;
         this.categoryService = categoryService;
         this.queryService = queryService;
         this.objectMapper = objectMapper;
+        this.stockNotifyService = stockNotifyService;
     }
 
     // ============ 商品维护 ============
@@ -492,6 +494,7 @@ public class ProductService {
                 int stock = input.stock() == null
                         ? (target.getStock() == null ? 0 : target.getStock())
                         : input.stock();
+                Integer beforeStock = target.getStock();
                 skuMapper.update(null, new LambdaUpdateWrapper<Sku>()
                         .eq(Sku::getId, target.getId())
                         .set(Sku::getSpecJson, specJson)
@@ -499,6 +502,8 @@ public class ProductService {
                         .set(Sku::getStock, stock)
                         .set(Sku::getStatus, 0)
                         .set(Sku::getUpdatedAt, LocalDateTime.now()));
+                // 迭代 6：编辑商品把某 SKU 从缺货改为有货时，同步置为已到货
+                stockNotifyService.markArrivedIfRestocked(target.getSkuNo(), beforeStock, stock);
                 kept.add(target.getSkuNo());
             }
         }
@@ -527,6 +532,10 @@ public class ProductService {
                     .orElseThrow(() -> new BizException(ErrorCode.NOT_FOUND.getCode(),
                             "SKU 不存在：" + targetNo));
             adjustSkuStock(target.getId(), delta);
+            // 迭代 6：0→>0 时把该 SKU 的待到货订阅置为已到货（同一事务）
+            Sku latestTarget = skuMapper.selectById(target.getId());
+            stockNotifyService.markArrivedIfRestocked(target.getSkuNo(), target.getStock(),
+                    latestTarget == null ? null : latestTarget.getStock());
             syncProductStock(p.getId());
             return;
         }
@@ -534,11 +543,16 @@ public class ProductService {
             throw new BizException(ErrorCode.PARAM_ERROR.getCode(), "该商品有多个规格，请传 skuNo");
         }
         if (skus.size() == 1) {
-            adjustSkuStock(skus.get(0).getId(), delta);
+            Sku only = skus.get(0);
+            adjustSkuStock(only.getId(), delta);
+            Sku latestOnly = skuMapper.selectById(only.getId());
+            stockNotifyService.markArrivedIfRestocked(only.getSkuNo(), only.getStock(),
+                    latestOnly == null ? null : latestOnly.getStock());
             syncProductStock(p.getId());
             return;
         }
         // 历史商品还没有 SKU 行：先按旧流程改 product.stock，再补默认 SKU
+        Integer beforeStock = p.getStock();
         if (productMapper.addStock(p.getId(), delta) != 1) {
             if (delta < 0) {
                 throw new BizException(ErrorCode.STOCK_BELOW_ZERO);
@@ -546,6 +560,8 @@ public class ProductService {
             throw new BizException(ErrorCode.CONCURRENT_CONFLICT);
         }
         Product latest = reload(p.getId());
+        // 无 SKU 行旧商品：订阅存在 P-{productId} 下
+        stockNotifyService.markArrivedIfRestocked(defaultSkuNo(p.getId()), beforeStock, latest.getStock());
         insertSku(p.getId(), defaultSkuNo(p.getId()), null, latest.getPrice(),
                 latest.getStock() == null ? 0 : latest.getStock(), 0);
     }

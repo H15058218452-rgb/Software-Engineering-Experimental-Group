@@ -199,7 +199,7 @@ const cascaderProps = {
 }
 
 // skus：一行 = 一条独立 SKU（规格键值 + 规格码 + 价格 + 库存）
-const newSkuRow = () => ({ specInput: '', code: '', price: '', stock: 0 })
+const newSkuRow = () => ({ specInput: '', code: '', price: '', stock: 0, origSkuNo: '' })
 
 const form = reactive({
   name: '',
@@ -231,10 +231,39 @@ const parseSpec = (text) => {
   return spec
 }
 
+// 与后端 normalizeSpec 同口径：键/值去空格后不能为空，键≤20、值≤50，总项数≤10
 const specKeyCount = (row) => Object.keys(parseSpec(row.specInput)).length
 
+// 规格重复校验：后端按 specJson 判重，同一商品两个款式不能是同一组规格
+const specSignature = (row) => {
+  const spec = parseSpec(row.specInput)
+  return Object.keys(spec).sort().map((k) => `${k}=${spec[k]}`).join(';')
+}
+
+// 逐段检查款式输入，返回人话错误（空串表示没问题）；parseSpec 本身会吞掉重复键所以单独在这里查
+const checkSpecInput = (text) => {
+  const segs = String(text || '').split(/[;；,，]/).map((s) => s.trim()).filter(Boolean)
+  const keys = new Set()
+  for (const seg of segs) {
+    const idx = seg.search(/[=:：]/)
+    if (idx <= 0) return '请按「颜色=黑」这样写，键和值都要有'
+    const key = seg.slice(0, idx).trim()
+    const val = seg.slice(idx + 1).trim()
+    if (!key || !val) return '请按「颜色=黑」这样写，键和值都要有'
+    if (key.length > 20) return `规格名「${key}」太长了，最多 20 个字`
+    if (val.length > 50) return `规格值「${val}」太长了，最多 50 个字`
+    if (keys.has(key)) return `规格「${key}」写了两遍，同一个款式每项只写一次`
+    keys.add(key)
+  }
+  if (keys.size > 10) return '一个款式最多写 10 项规格'
+  if (keys.size === 0) return '请填写款式，例如 颜色=黑'
+  return ''
+}
+
 // SKU 编码预览：P-{productId}-{代号}；发布时商品还没 id，只提示保存后生成
+// 编辑时已有编码的行显示真实 skuNo（改规格/代号不会改编码），新加的行仍按当前代号预览
 const skuNoPreview = (row) => {
+  if (row.origSkuNo) return row.origSkuNo
   const code = String(row.code || '').trim().toUpperCase()
   if (isEdit.value && route.params.id) return `P-${route.params.id}-${code || '待填代号'}`
   return code ? `保存后生成（…-${code}）` : '保存后自动生成'
@@ -276,7 +305,8 @@ const removeSkuRow = (index) => {
 
 const duplicateSkuRow = (index) => {
   const src = form.skus[index]
-  form.skus.splice(index + 1, 0, { ...src, code: '' })
+  // 复制出来的是新款式：不继承原 skuNo，代号也清空（与后端 seenNo 冲突校验对齐）
+  form.skus.splice(index + 1, 0, { ...src, code: '', origSkuNo: '' })
 }
 
 /* ---------------- 富文本 ---------------- */
@@ -343,18 +373,25 @@ const PRICE_RE = /^\d+(\.\d{1,2})?$/
 const validateSkus = () => {
   if (!form.multiSpec) return ''
 
-  const seen = new Set()
+  const seenCodes = new Set()
+  const seenSpecs = new Set()
   for (let i = 0; i < form.skus.length; i++) {
     const row = form.skus[i]
     const at = `第 ${i + 1} 行款式`
 
-    if (!specKeyCount(row)) return `${at}：请填写款式，例如 颜色=黑`
+    const specErr = checkSpecInput(row.specInput)
+    if (specErr) return `${at}：${specErr}`
+
+    // 后端按 specJson 判重：两个款式填成同一组规格会直接 400
+    const sig = specSignature(row)
+    if (seenSpecs.has(sig)) return `${at}：和上面的款式规格重复了，每个款式要不一样`
+    seenSpecs.add(sig)
 
     const code = String(row.code || '').trim().toUpperCase()
     if (!code) return `${at}：请填代号，例如黑色填 BK`
-    if (!/^[A-Z0-9]+$/.test(code)) return `${at}：代号只能用大写字母或数字，例如 BK`
-    if (seen.has(code)) return `${at}：代号 ${code} 和上面的款式重复了，每个款式要不一样`
-    seen.add(code)
+    if (!/^[A-Z0-9]{1,20}$/.test(code)) return `${at}：代号只能用大写字母或数字，最长 20 位，例如 BK`
+    if (seenCodes.has(code)) return `${at}：代号 ${code} 和上面的款式重复了，每个款式要不一样`
+    seenCodes.add(code)
 
     const priceStr = String(row.price ?? '')
     if (!priceStr) return `${at}：请填写这个款式的价格`
@@ -390,7 +427,8 @@ const onSubmit = async () => {
     flash('请填写商品描述', true); return
   }
 
-  // 组装 skus：后端按 code 拼 sku_no（P-{productId}-{code}），编辑时把已有 skuNo 回传
+  // 组装 skus：后端按 code 拼 sku_no（P-{productId}-{code}），编辑时把已有 skuNo 原样回传
+  // 注意：回填行保留 origSkuNo，改规格/改代号都靠它匹配到原 SKU，不能拿当前输入框的值临时拼
   const skus = form.multiSpec
     ? form.skus.map((row) => {
         const item = {
@@ -399,7 +437,10 @@ const onSubmit = async () => {
           price: Number(row.price),
           stock: Number(row.stock)
         }
-        if (isEdit.value && route.params.id) item.skuNo = skuNoPreview(row)
+        if (isEdit.value && route.params.id) {
+          // 老行回传原始 skuNo；新加的行没有原值，交给后端按 code 生成
+          if (row.origSkuNo) item.skuNo = row.origSkuNo
+        }
         return item
       })
     : []
@@ -449,7 +490,9 @@ onMounted(async () => {
           const spec = s.specJson || {}
           const specInput = Object.keys(spec).map((k) => `${k}=${spec[k]}`).join(';')
           const code = String(s.skuNo || '').split('-').slice(2).join('-')
-          return { specInput, code: code.toUpperCase(), price: s.price ?? '', stock: s.stock ?? 0 }
+          // origSkuNo 记住详情里真实的 skuNo（如 P-6-BK），编辑提交时原样回传，
+          // 这样改了规格或代号也能匹配到原来那条 SKU，而不是被后端当成新建
+          return { specInput, code: code.toUpperCase(), price: s.price ?? '', stock: s.stock ?? 0, origSkuNo: s.skuNo || '' }
         })
       }
     } else {

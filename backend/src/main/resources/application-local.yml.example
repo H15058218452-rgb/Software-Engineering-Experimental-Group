@@ -1,0 +1,16 @@
+# 本机私有配置模板（只放占位符，可以提交）
+# 用法：复制为同目录下的 application-local.yml，填入真实值后使用
+# application-local.yml 已在 .gitignore，禁止提交；本模板不含任何真实密钥
+
+spring:
+  datasource:
+    # 本地数据库密码与团队默认值不同时才需要改
+    password: 你的数据库密码
+
+llm:
+  # 本地 Ollama（零成本）：http://localhost:11434/v1 + qwen2.5:1.5b，key 随便填
+  # DeepSeek：https://api.deepseek.com/v1 + deepseek-chat + 真实 key
+  base-url: https://api.deepseek.com/v1
+  model: deepseek-chat
+  api-key: sk-替换成你的key
+  timeout-seconds: 60
