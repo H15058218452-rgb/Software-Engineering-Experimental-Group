@@ -1,37 +1,37 @@
 // 买家端商品图片统一兜底：
 // 真实图片优先；空图、加载失败，或回归测试上传的 1x1 / 8x8 纯色测试图
-// 均降级为对应分类的商品示意图，避免被拉伸成整块黑/红棕色。
+// 均降级为对应品类的真实商品照片，避免被拉伸成整块黑/红棕色。
 
-const PREFIX = '/product-placeholder/'
-const DEFAULT = 'default.svg'
+const PREFIX = '/product-photos/'
+const DEFAULT = '/product-placeholder/default.svg'
 
-// 名称关键词优先，让「蓝牙音箱」这类跨分类商品也能匹配到贴合的示意图
+// 名称关键词优先，让「蓝牙音箱」这类跨分类商品也能匹配到贴合的照片
 const NAME_RULES = [
-  [/(手机|phone|iphone)/i, 'phone.svg'],
-  [/(音箱|speaker)/i, 'speaker.svg'],
-  [/(耳机|headphone|耳麦)/i, 'headphone.svg'],
-  [/(T恤|衬衫|衣|裙|服装|风衣|外套)/i, 'clothes.svg']
+  [/(手机|phone|iphone)/i, 'phone.jpg'],
+  [/(音箱|speaker)/i, 'speaker.jpg'],
+  [/(耳机|headphone|耳麦)/i, 'headphone.png'],
+  [/(T恤|衬衫|衣|裙|服装|风衣|外套)/i, 'clothes.jpg']
 ]
 
 // 分类 ID：1 服装 / 3 女装 / 4 男装 / 5 手机 / 6 耳机
 const CATEGORY_FILES = {
-  1: 'clothes.svg',
-  3: 'clothes.svg',
-  4: 'clothes.svg',
-  5: 'phone.svg',
-  6: 'headphone.svg'
+  1: 'clothes.jpg',
+  3: 'clothes.jpg',
+  4: 'clothes.jpg',
+  5: 'phone.jpg',
+  6: 'headphone.png'
 }
 
-/** 取分类对应的默认商品示意图路径 */
+/** 取分类对应的兜底商品照片路径 */
 export function getFallbackImage(categoryId, name) {
   const text = String(name || '')
   for (const [pattern, file] of NAME_RULES) {
     if (pattern.test(text)) return PREFIX + file
   }
-  return PREFIX + (CATEGORY_FILES[String(categoryId)] || DEFAULT)
+  return CATEGORY_FILES[String(categoryId)] ? PREFIX + CATEGORY_FILES[String(categoryId)] : DEFAULT
 }
 
-/** 拼接真实图片地址；无图片时返回分类默认示意图 */
+/** 拼接真实图片地址；无图片时返回分类兜底照片 */
 export function resolveProductImage(url, categoryId, name) {
   const fallback = getFallbackImage(categoryId, name)
   if (!url || !String(url).trim()) return fallback
