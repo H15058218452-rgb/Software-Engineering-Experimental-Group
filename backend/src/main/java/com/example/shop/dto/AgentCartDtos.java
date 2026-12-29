@@ -24,8 +24,11 @@ public interface AgentCartDtos {
     record BuyerInput(String id, String name) {
     }
 
-    /** POST /carts 请求体 */
-    record CreateCartRequest(List<ItemInput> items, BuyerInput buyer, String currency) {
+    /** POST /carts 请求体：兼容 items / line_items 两种字段名 */
+    record CreateCartRequest(
+            @JsonAlias("line_items") List<ItemInput> items,
+            BuyerInput buyer,
+            String currency) {
     }
 
     /** PUT /carts/{id} 请求体：全量替换；兼容 items 别名 */

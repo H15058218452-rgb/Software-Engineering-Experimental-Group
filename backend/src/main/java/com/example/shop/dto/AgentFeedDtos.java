@@ -1,6 +1,7 @@
 package com.example.shop.dto;
 
 import com.example.shop.common.PlainLongSerializer;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.databind.annotation.JsonSerialize;
 
 import java.util.List;
@@ -22,6 +23,11 @@ public final class AgentFeedDtos {
             int size,
             @JsonSerialize(using = PlainLongSerializer.class) long total,
             List<Item> items) {
+
+        @JsonProperty("products")
+        public List<Item> products() {
+            return items;
+        }
     }
 
     public record Item(
@@ -34,5 +40,10 @@ public final class AgentFeedDtos {
             String description,
             List<String> images,
             Map<String, String> attributes) {
+
+        @JsonProperty("merchant_sku")
+        public String merchantSku() {
+            return sku;
+        }
     }
 }
