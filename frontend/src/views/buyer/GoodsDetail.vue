@@ -23,13 +23,18 @@
             <el-carousel v-if="product.images && product.images.length > 0" height="460px" :autoplay="false">
               <el-carousel-item v-for="(img, index) in product.images" :key="index">
                 <div class="carousel-img-wrap">
-                  <img :src="getImageUrl(img)" alt="商品图片" />
+                  <img
+                    :src="getImageUrl(img, product.categoryId, product.name)"
+                    alt="商品图片"
+                    @load="handleImageLoad($event, product.categoryId, product.name)"
+                    @error="handleImageError($event, product.categoryId, product.name)"
+                  />
                 </div>
               </el-carousel-item>
             </el-carousel>
-            <!-- 没有图时显示占位图 -->
+            <!-- 没有图时显示分类商品示意图 -->
             <div v-else class="carousel-img-wrap">
-              <img :src="getImageUrl('')" alt="暂无图片" />
+              <img :src="getImageUrl('', product.categoryId, product.name)" alt="商品图片" />
             </div>
           </div>
 
@@ -172,6 +177,7 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { resolveProductImage, handleProductImageError, handleProductImageLoad } from '@/utils/productImage'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   getProductDetail,
@@ -297,14 +303,15 @@ function getStatusText(status) {
   return Number(status) === 0 ? '在售' : '已下架'
 }
 
-// 处理图片路径拼接，防止红屏和裂图
-function getImageUrl(url) {
-  // 如果没有图片，返回在线占位图
-  if (!url) return '/no-image.svg'
-  // 完整网络地址或 data URI 直接返回
-  if (url.startsWith('http') || url.startsWith('data:')) return url
-  // 相对路径：开发环境由 Vite 代理，生产环境由 Nginx 代理，避免 HTTPS 混合内容
-  return url.startsWith('/') ? url : `/${url}`
+// 处理图片：真实图片优先，空图/坏图/测试色块降级分类示意图
+function getImageUrl(url, categoryId, name) {
+  return resolveProductImage(url, categoryId, name)
+}
+function handleImageError(e, categoryId, name) {
+  handleProductImageError(e, categoryId, name)
+}
+function handleImageLoad(e, categoryId, name) {
+  handleProductImageLoad(e, categoryId, name)
 }
 
 async function loadDetail() {

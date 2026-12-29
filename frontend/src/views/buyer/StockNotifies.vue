@@ -50,9 +50,10 @@
             <div class="item-image" @click="goDetail(item)">
               <img
                 v-if="item.imageUrl"
-                :src="getImageUrl(item.imageUrl)"
+                :src="getImageUrl(item.imageUrl, item.categoryId, item.productName)"
                 alt="商品图片"
-                @error="handleImageError"
+                @load="handleImageLoad($event, item.categoryId, item.productName)"
+                @error="handleImageError($event, item.categoryId, item.productName)"
               />
               <span v-else class="item-image-ph">{{ (item.productName || '商').slice(0, 1) }}</span>
             </div>
@@ -135,6 +136,7 @@
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
+import { resolveProductImage, handleProductImageError, handleProductImageLoad } from '@/utils/productImage'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { getStockNotifies, cancelStockNotify } from '@/api/buyer'
 import { formatTime } from '@/utils/format'
@@ -175,16 +177,14 @@ function isDeleted(item) {
   return item.price === null || item.price === undefined
 }
 
-function getImageUrl(url) {
-  if (!url) return '/no-image.svg'
-  if (url.startsWith('http') || url.startsWith('data:')) return url
-  // 相对路径：开发环境由 Vite 代理，生产环境由 Nginx 代理，避免 HTTPS 混合内容
-  return url.startsWith('/') ? url : `/${url}`
+function getImageUrl(url, categoryId, name) {
+  return resolveProductImage(url, categoryId, name)
 }
-
-function handleImageError(e) {
-  if (e.target.src.includes('placeholder.com')) return
-  e.target.src = '/no-image.svg'
+function handleImageError(e, categoryId, name) {
+  handleProductImageError(e, categoryId, name)
+}
+function handleImageLoad(e, categoryId, name) {
+  handleProductImageLoad(e, categoryId, name)
 }
 
 function moneyText(value) {

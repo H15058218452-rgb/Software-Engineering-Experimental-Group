@@ -53,11 +53,12 @@
           @click="goToDetail(item.id)"
         >
           <div class="goods-image">
-            <!-- 修改点：使用 getImageUrl 处理路径，@error 处理加载失败 -->
-            <img 
-              :src="getImageUrl(item.mainImage || item.imageUrl)" 
-              alt="商品图片" 
-              @error="handleImageError"
+            <!-- 真实图片优先；空图/坏图/测试色块按分类降级为商品示意图 -->
+            <img
+              :src="getImageUrl(item.mainImage || item.imageUrl, item.categoryId, item.name)"
+              alt="商品图片"
+              @load="handleImageLoad($event, item.categoryId, item.name)"
+              @error="handleImageError($event, item.categoryId, item.name)"
             />
           </div>
           <div class="goods-info">
@@ -89,6 +90,7 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
+import { resolveProductImage, handleProductImageError, handleProductImageLoad } from '@/utils/productImage'
 import { ElMessage } from 'element-plus'
 import { Search } from '@element-plus/icons-vue'
 import { getProductList, getCategories } from '@/api/buyer'
@@ -174,26 +176,15 @@ function goToDetail(id) {
   router.push(`/buyer/goods/detail/${id}`)
 }
 
-// ============ 新增：图片处理逻辑 ============
-// 处理图片路径拼接
-function getImageUrl(url) {
-  // 如果没传图片，直接返回网络占位图
-  if (!url || url.trim() === '') {
-    return '/no-image.svg'
-  }
-  // 完整网络图片或 data URI 直接返回
-  if (url.startsWith('http') || url.startsWith('data:')) {
-    return url
-  }
-  // 相对路径：开发环境由 Vite 代理，生产环境由 Nginx 代理，避免 HTTPS 混合内容
-  return url.startsWith('/') ? url : `/${url}`
+// ============ 图片处理：真实图片优先，空图/坏图/测试色块降级分类示意图 ============
+function getImageUrl(url, categoryId, name) {
+  return resolveProductImage(url, categoryId, name)
 }
-
-// 处理图片加载失败（比如后端图片路径不对、图片被删了）
-function handleImageError(e) {
-  // 避免死循环（如果占位图也挂了，就不再替换）
-  if (e.target.src.includes('placeholder.com')) return;
-  e.target.src = '/no-image.svg'
+function handleImageError(e, categoryId, name) {
+  handleProductImageError(e, categoryId, name)
+}
+function handleImageLoad(e, categoryId, name) {
+  handleProductImageLoad(e, categoryId, name)
 }
 // ==========================================
 

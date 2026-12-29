@@ -79,7 +79,13 @@
           <div v-for="item in items" :key="item.cartId || `${item.productId}-${item.skuNo || ''}`" class="item-row">
             <span class="col-goods">
               <span class="thumb">
-                <img v-if="item.image" :src="item.image" alt="商品图片" @error="onImgError" />
+                <img
+                  v-if="item.image"
+                  :src="getImageUrl(item.image, item.categoryId, item.name)"
+                  alt="商品图片"
+                  @load="handleImageLoad($event, item.categoryId, item.name)"
+                  @error="handleImageError($event, item.categoryId, item.name)"
+                />
                 <span v-else class="thumb-ph">{{ (item.name || '商').slice(0, 1) }}</span>
               </span>
               <span class="goods-name">
@@ -168,6 +174,7 @@
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
+import { resolveProductImage, handleProductImageError, handleProductImageLoad } from '@/utils/productImage'
 import { ElMessage } from 'element-plus'
 import { Select } from '@element-plus/icons-vue'
 import { getCartList, getAddressList, createAddress, checkoutCart } from '@/api/buyer'
@@ -225,8 +232,14 @@ const canAddAddress = computed(() => addressList.value.length < MAX_ADDRESS)
 // 无地址时不允许提交订单（C.2-02）
 const canSubmit = computed(() => !!selectedAddressId.value && items.value.length > 0)
 
-function onImgError(e) {
-  e.target.style.display = 'none'
+function getImageUrl(url, categoryId, name) {
+  return resolveProductImage(url, categoryId, name)
+}
+function handleImageError(e, categoryId, name) {
+  handleProductImageError(e, categoryId, name)
+}
+function handleImageLoad(e, categoryId, name) {
+  handleProductImageLoad(e, categoryId, name)
 }
 
 /* ---------------- 数据加载 ---------------- */

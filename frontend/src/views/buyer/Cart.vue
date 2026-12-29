@@ -55,7 +55,13 @@
             <span class="col-goods">
               <span class="thumb">
                 <!-- 购物车接口未强制返回图片，有则展示、无则占位，避免裂图 -->
-                <img v-if="coverOf(item)" :src="getImageUrl(coverOf(item))" alt="商品图片" @error="handleImageError" />
+                <img
+                  v-if="coverOf(item)"
+                  :src="getImageUrl(coverOf(item), item.categoryId, item.name)"
+                  alt="商品图片"
+                  @load="handleImageLoad($event, item.categoryId, item.name)"
+                  @error="handleImageError($event, item.categoryId, item.name)"
+                />
                 <span v-else class="thumb-ph">{{ (item.name || '商').slice(0, 1) }}</span>
               </span>
               <span class="goods-text">
@@ -116,6 +122,7 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
+import { resolveProductImage, handleProductImageError, handleProductImageLoad } from '@/utils/productImage'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   getCartList,
@@ -158,16 +165,14 @@ function coverOf(item) {
   return item?.image || item?.mainImage || item?.imageUrl || item?.cover || ''
 }
 
-function getImageUrl(url) {
-  if (!url) return '/no-image.svg'
-  if (url.startsWith('http') || url.startsWith('data:')) return url
-  // 相对路径：开发环境由 Vite 代理，生产环境由 Nginx 代理，避免 HTTPS 混合内容
-  return url.startsWith('/') ? url : `/${url}`
+function getImageUrl(url, categoryId, name) {
+  return resolveProductImage(url, categoryId, name)
 }
-
-function handleImageError(e) {
-  if (e.target.src.includes('placeholder.com')) return
-  e.target.src = '/no-image.svg'
+function handleImageError(e, categoryId, name) {
+  handleProductImageError(e, categoryId, name)
+}
+function handleImageLoad(e, categoryId, name) {
+  handleProductImageLoad(e, categoryId, name)
 }
 
 // 加载购物车：补齐勾选态、缺货标红态与本地小计
