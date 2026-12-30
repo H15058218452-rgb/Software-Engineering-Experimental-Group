@@ -1,0 +1,773 @@
+{
+    "clientName":  "Thunder Client",
+    "collectionName":  "迭代6-个性化功能接口测试",
+    "collectionId":  "236b837a-b0fa-46c1-b2f4-644fc90118ad",
+    "dateExported":  "2026-12-16T17:31:13.876Z",
+    "version":  "1.4",
+    "folders":  [
+
+                ],
+    "requests":  [
+                     {
+                         "url":  "http://localhost:8080/api/buyer/register",
+                         "colId":  "236b837a-b0fa-46c1-b2f4-644fc90118ad",
+                         "containerId":  "",
+                         "method":  "POST",
+                         "headers":  [
+                                         {
+                                             "value":  "application/json",
+                                             "name":  "Content-Type"
+                                         }
+                                     ],
+                         "sortNum":  10000,
+                         "created":  "2026-12-29T10:00:00.000Z",
+                         "name":  "TC-01 注册买家 buyer6",
+                         "modified":  "2026-12-29T10:00:00.000Z",
+                         "_id":  "1a1a1a1a-1a1a-1a1a-1a1a-1a1a1a1a1a1a",
+                         "body":  {
+                                      "raw":  [
+                                                  "{",
+                                                  "  \"username\": \"buyer6\",",
+                                                  "  \"password\": \"Test1234\",",
+                                                  "  \"nickname\": \"测试买家6\"",
+                                                  "}"
+                                              ],
+                                      "form":  [
+
+                                               ],
+                                      "type":  "json"
+                                  }
+                     },
+                     {
+                         "url":  "http://localhost:8080/api/buyer/login",
+                         "colId":  "236b837a-b0fa-46c1-b2f4-644fc90118ad",
+                         "containerId":  "",
+                         "method":  "POST",
+                         "headers":  [
+                                         {
+                                             "value":  "application/json",
+                                             "name":  "Content-Type"
+                                         }
+                                     ],
+                         "sortNum":  20000,
+                         "created":  "2026-12-29T10:00:00.000Z",
+                         "name":  "TC-02 登录获取 Token",
+                         "modified":  "2026-12-29T10:00:00.000Z",
+                         "_id":  "2b2b2b2b-2b2b-2b2b-2b2b-2b2b2b2b2b2b",
+                         "body":  {
+                                      "raw":  [
+                                                  "{",
+                                                  "  \"username\": \"buyer6\",",
+                                                  "  \"password\": \"Test1234\"",
+                                                  "}"
+                                              ],
+                                      "form":  [
+
+                                               ],
+                                      "type":  "json"
+                                  }
+                     },
+                     {
+                         "url":  "http://localhost:8080/api/buyer/favorite-groups",
+                         "colId":  "236b837a-b0fa-46c1-b2f4-644fc90118ad",
+                         "containerId":  "",
+                         "method":  "GET",
+                         "headers":  [
+
+                                     ],
+                         "sortNum":  30000,
+                         "created":  "2026-12-29T10:00:00.000Z",
+                         "name":  "TC-03 未登录访问收藏分组 -\u003e 40101",
+                         "modified":  "2026-12-29T10:00:00.000Z",
+                         "_id":  "3c3c3c3c-3c3c-3c3c-3c3c-3c3c3c3c3c3c",
+                         "body":  {
+                                      "raw":  [
+
+                                              ]
+                                  }
+                     },
+                     {
+                         "url":  "http://localhost:8080/api/buyer/favorite-groups",
+                         "colId":  "236b837a-b0fa-46c1-b2f4-644fc90118ad",
+                         "containerId":  "",
+                         "method":  "GET",
+                         "headers":  [
+                                         {
+                                             "value":  "Bearer {{buyer6_token}}",
+                                             "name":  "Authorization"
+                                         }
+                                     ],
+                         "sortNum":  40000,
+                         "created":  "2026-12-29T10:00:00.000Z",
+                         "name":  "TC-04 收藏分组概览（空）",
+                         "modified":  "2026-12-29T10:00:00.000Z",
+                         "_id":  "4d4d4d4d-4d4d-4d4d-4d4d-4d4d4d4d4d4d",
+                         "body":  {
+                                      "raw":  [
+
+                                              ]
+                                  }
+                     },
+                     {
+                         "url":  "http://localhost:8080/api/buyer/favorite-groups",
+                         "colId":  "236b837a-b0fa-46c1-b2f4-644fc90118ad",
+                         "containerId":  "",
+                         "method":  "POST",
+                         "headers":  [
+                                         {
+                                             "value":  "Bearer {{buyer6_token}}",
+                                             "name":  "Authorization"
+                                         },
+                                         {
+                                             "value":  "application/json",
+                                             "name":  "Content-Type"
+                                         }
+                                     ],
+                         "sortNum":  50000,
+                         "created":  "2026-12-29T10:00:00.000Z",
+                         "name":  "TC-05 新建分组「想买」",
+                         "modified":  "2026-12-29T10:00:00.000Z",
+                         "_id":  "5e5e5e5e-5e5e-5e5e-5e5e-5e5e5e5e5e5e",
+                         "body":  {
+                                      "raw":  [
+                                                  "{",
+                                                  "  \"name\": \"想买\"",
+                                                  "}"
+                                              ],
+                                      "form":  [
+
+                                               ],
+                                      "type":  "json"
+                                  }
+                     },
+                     {
+                         "url":  "http://localhost:8080/api/buyer/favorite-groups",
+                         "colId":  "236b837a-b0fa-46c1-b2f4-644fc90118ad",
+                         "containerId":  "",
+                         "method":  "POST",
+                         "headers":  [
+                                         {
+                                             "value":  "Bearer {{buyer6_token}}",
+                                             "name":  "Authorization"
+                                         },
+                                         {
+                                             "value":  "application/json",
+                                             "name":  "Content-Type"
+                                         }
+                                     ],
+                         "sortNum":  60000,
+                         "created":  "2026-12-29T10:00:00.000Z",
+                         "name":  "TC-06 新建分组空名 -\u003e 40001",
+                         "modified":  "2026-12-29T10:00:00.000Z",
+                         "_id":  "6f6f6f6f-6f6f-6f6f-6f6f-6f6f6f6f6f6f",
+                         "body":  {
+                                      "raw":  [
+                                                  "{",
+                                                  "  \"name\": \"\"",
+                                                  "}"
+                                              ],
+                                      "form":  [
+
+                                               ],
+                                      "type":  "json"
+                                  }
+                     },
+                     {
+                         "url":  "http://localhost:8080/api/buyer/favorite-groups",
+                         "colId":  "236b837a-b0fa-46c1-b2f4-644fc90118ad",
+                         "containerId":  "",
+                         "method":  "POST",
+                         "headers":  [
+                                         {
+                                             "value":  "Bearer {{buyer6_token}}",
+                                             "name":  "Authorization"
+                                         },
+                                         {
+                                             "value":  "application/json",
+                                             "name":  "Content-Type"
+                                         }
+                                     ],
+                         "sortNum":  70000,
+                         "created":  "2026-12-29T10:00:00.000Z",
+                         "name":  "TC-07 新建分组重名 -\u003e 40001",
+                         "modified":  "2026-12-29T10:00:00.000Z",
+                         "_id":  "70707070-7070-7070-7070-707070707070",
+                         "body":  {
+                                      "raw":  [
+                                                  "{",
+                                                  "  \"name\": \"想买\"",
+                                                  "}"
+                                              ],
+                                      "form":  [
+
+                                               ],
+                                      "type":  "json"
+                                  }
+                     },
+                     {
+                         "url":  "http://localhost:8080/api/buyer/favorite-groups",
+                         "colId":  "236b837a-b0fa-46c1-b2f4-644fc90118ad",
+                         "containerId":  "",
+                         "method":  "POST",
+                         "headers":  [
+                                         {
+                                             "value":  "Bearer {{buyer6_token}}",
+                                             "name":  "Authorization"
+                                         },
+                                         {
+                                             "value":  "application/json",
+                                             "name":  "Content-Type"
+                                         }
+                                     ],
+                         "sortNum":  80000,
+                         "created":  "2026-12-29T10:00:00.000Z",
+                         "name":  "TC-08 新建保留名「全部」-\u003e 40001",
+                         "modified":  "2026-12-29T10:00:00.000Z",
+                         "_id":  "81818181-8181-8181-8181-818181818181",
+                         "body":  {
+                                      "raw":  [
+                                                  "{",
+                                                  "  \"name\": \"全部\"",
+                                                  "}"
+                                              ],
+                                      "form":  [
+
+                                               ],
+                                      "type":  "json"
+                                  }
+                     },
+                     {
+                         "url":  "http://localhost:8080/api/buyer/favorite-groups/1",
+                         "colId":  "236b837a-b0fa-46c1-b2f4-644fc90118ad",
+                         "containerId":  "",
+                         "method":  "PUT",
+                         "headers":  [
+                                         {
+                                             "value":  "Bearer {{buyer6_token}}",
+                                             "name":  "Authorization"
+                                         },
+                                         {
+                                             "value":  "application/json",
+                                             "name":  "Content-Type"
+                                         }
+                                     ],
+                         "sortNum":  90000,
+                         "created":  "2026-12-29T10:00:00.000Z",
+                         "name":  "TC-09 重命名分组为「常买」",
+                         "modified":  "2026-12-29T10:00:00.000Z",
+                         "_id":  "92929292-9292-9292-9292-929292929292",
+                         "body":  {
+                                      "raw":  [
+                                                  "{",
+                                                  "  \"name\": \"常买\"",
+                                                  "}"
+                                              ],
+                                      "form":  [
+
+                                               ],
+                                      "type":  "json"
+                                  }
+                     },
+                     {
+                         "url":  "http://localhost:8080/api/buyer/favorite-groups/2",
+                         "colId":  "236b837a-b0fa-46c1-b2f4-644fc90118ad",
+                         "containerId":  "",
+                         "method":  "DELETE",
+                         "headers":  [
+                                         {
+                                             "value":  "Bearer {{buyer6_token}}",
+                                             "name":  "Authorization"
+                                         }
+                                     ],
+                         "sortNum":  100000,
+                         "created":  "2026-12-29T10:00:00.000Z",
+                         "name":  "TC-10 删除分组",
+                         "modified":  "2026-12-29T10:00:00.000Z",
+                         "_id":  "a3a3a3a3-a3a3-a3a3-a3a3-a3a3a3a3a3a3",
+                         "body":  {
+                                      "raw":  [
+
+                                              ]
+                                  }
+                     },
+                     {
+                         "url":  "http://localhost:8080/api/buyer/favorites",
+                         "colId":  "236b837a-b0fa-46c1-b2f4-644fc90118ad",
+                         "containerId":  "",
+                         "method":  "POST",
+                         "headers":  [
+                                         {
+                                             "value":  "Bearer {{buyer6_token}}",
+                                             "name":  "Authorization"
+                                         },
+                                         {
+                                             "value":  "application/json",
+                                             "name":  "Content-Type"
+                                         }
+                                     ],
+                         "sortNum":  110000,
+                         "created":  "2026-12-29T10:00:00.000Z",
+                         "name":  "TC-11 添加收藏商品11（默认未分组）",
+                         "modified":  "2026-12-29T10:00:00.000Z",
+                         "_id":  "b4b4b4b4-b4b4-b4b4-b4b4-b4b4b4b4b4b4",
+                         "body":  {
+                                      "raw":  [
+                                                  "{",
+                                                  "  \"productId\": 11",
+                                                  "}"
+                                              ],
+                                      "form":  [
+
+                                               ],
+                                      "type":  "json"
+                                  }
+                     },
+                     {
+                         "url":  "http://localhost:8080/api/buyer/favorites",
+                         "colId":  "236b837a-b0fa-46c1-b2f4-644fc90118ad",
+                         "containerId":  "",
+                         "method":  "POST",
+                         "headers":  [
+                                         {
+                                             "value":  "Bearer {{buyer6_token}}",
+                                             "name":  "Authorization"
+                                         },
+                                         {
+                                             "value":  "application/json",
+                                             "name":  "Content-Type"
+                                         }
+                                     ],
+                         "sortNum":  120000,
+                         "created":  "2026-12-29T10:00:00.000Z",
+                         "name":  "TC-12 添加收藏商品12（指定分组1）",
+                         "modified":  "2026-12-29T10:00:00.000Z",
+                         "_id":  "c5c5c5c5-c5c5-c5c5-c5c5-c5c5c5c5c5c5",
+                         "body":  {
+                                      "raw":  [
+                                                  "{",
+                                                  "  \"productId\": 12,",
+                                                  "  \"groupId\": 1",
+                                                  "}"
+                                              ],
+                                      "form":  [
+
+                                               ],
+                                      "type":  "json"
+                                  }
+                     },
+                     {
+                         "url":  "http://localhost:8080/api/buyer/favorites",
+                         "colId":  "236b837a-b0fa-46c1-b2f4-644fc90118ad",
+                         "containerId":  "",
+                         "method":  "POST",
+                         "headers":  [
+                                         {
+                                             "value":  "Bearer {{buyer6_token}}",
+                                             "name":  "Authorization"
+                                         },
+                                         {
+                                             "value":  "application/json",
+                                             "name":  "Content-Type"
+                                         }
+                                     ],
+                         "sortNum":  130000,
+                         "created":  "2026-12-29T10:00:00.000Z",
+                         "name":  "TC-13 重复收藏商品11（幂等不改分组）",
+                         "modified":  "2026-12-29T10:00:00.000Z",
+                         "_id":  "d6d6d6d6-d6d6-d6d6-d6d6-d6d6d6d6d6d6",
+                         "body":  {
+                                      "raw":  [
+                                                  "{",
+                                                  "  \"productId\": 11,",
+                                                  "  \"groupId\": 1",
+                                                  "}"
+                                              ],
+                                      "form":  [
+
+                                               ],
+                                      "type":  "json"
+                                  }
+                     },
+                     {
+                         "url":  "http://localhost:8080/api/buyer/favorites",
+                         "colId":  "236b837a-b0fa-46c1-b2f4-644fc90118ad",
+                         "containerId":  "",
+                         "method":  "GET",
+                         "headers":  [
+                                         {
+                                             "value":  "Bearer {{buyer6_token}}",
+                                             "name":  "Authorization"
+                                         }
+                                     ],
+                         "sortNum":  140000,
+                         "created":  "2026-12-29T10:00:00.000Z",
+                         "name":  "TC-14 收藏列表-全部",
+                         "modified":  "2026-12-29T10:00:00.000Z",
+                         "_id":  "e7e7e7e7-e7e7-e7e7-e7e7-e7e7e7e7e7e7",
+                         "body":  {
+                                      "raw":  [
+
+                                              ]
+                                  }
+                     },
+                     {
+                         "url":  "http://localhost:8080/api/buyer/favorites?groupId=0",
+                         "colId":  "236b837a-b0fa-46c1-b2f4-644fc90118ad",
+                         "containerId":  "",
+                         "method":  "GET",
+                         "headers":  [
+                                         {
+                                             "value":  "Bearer {{buyer6_token}}",
+                                             "name":  "Authorization"
+                                         }
+                                     ],
+                         "sortNum":  150000,
+                         "created":  "2026-12-29T10:00:00.000Z",
+                         "name":  "TC-15 收藏列表-未分组（groupId=0）",
+                         "modified":  "2026-12-29T10:00:00.000Z",
+                         "_id":  "f8f8f8f8-f8f8-f8f8-f8f8-f8f8f8f8f8f8",
+                         "body":  {
+                                      "raw":  [
+
+                                              ]
+                                  }
+                     },
+                     {
+                         "url":  "http://localhost:8080/api/buyer/favorites?groupId=1",
+                         "colId":  "236b837a-b0fa-46c1-b2f4-644fc90118ad",
+                         "containerId":  "",
+                         "method":  "GET",
+                         "headers":  [
+                                         {
+                                             "value":  "Bearer {{buyer6_token}}",
+                                             "name":  "Authorization"
+                                         }
+                                     ],
+                         "sortNum":  160000,
+                         "created":  "2026-12-29T10:00:00.000Z",
+                         "name":  "TC-16 收藏列表-指定分组（groupId=1）",
+                         "modified":  "2026-12-29T10:00:00.000Z",
+                         "_id":  "09090909-0909-0909-0909-090909090909",
+                         "body":  {
+                                      "raw":  [
+
+                                              ]
+                                  }
+                     },
+                     {
+                         "url":  "http://localhost:8080/api/buyer/favorites/11/group",
+                         "colId":  "236b837a-b0fa-46c1-b2f4-644fc90118ad",
+                         "containerId":  "",
+                         "method":  "PUT",
+                         "headers":  [
+                                         {
+                                             "value":  "Bearer {{buyer6_token}}",
+                                             "name":  "Authorization"
+                                         },
+                                         {
+                                             "value":  "application/json",
+                                             "name":  "Content-Type"
+                                         }
+                                     ],
+                         "sortNum":  170000,
+                         "created":  "2026-12-29T10:00:00.000Z",
+                         "name":  "TC-17 移动收藏商品11到分组1",
+                         "modified":  "2026-12-29T10:00:00.000Z",
+                         "_id":  "1a1a1a1a-2a2a-3a3a-4a4a-5a5a5a5a5a5a",
+                         "body":  {
+                                      "raw":  [
+                                                  "{",
+                                                  "  \"groupId\": 1",
+                                                  "}"
+                                              ],
+                                      "form":  [
+
+                                               ],
+                                      "type":  "json"
+                                  }
+                     },
+                     {
+                         "url":  "http://localhost:8080/api/buyer/favorites/11/group",
+                         "colId":  "236b837a-b0fa-46c1-b2f4-644fc90118ad",
+                         "containerId":  "",
+                         "method":  "PUT",
+                         "headers":  [
+                                         {
+                                             "value":  "Bearer {{buyer6_token}}",
+                                             "name":  "Authorization"
+                                         },
+                                         {
+                                             "value":  "application/json",
+                                             "name":  "Content-Type"
+                                         }
+                                     ],
+                         "sortNum":  180000,
+                         "created":  "2026-12-29T10:00:00.000Z",
+                         "name":  "TC-18 移回未分组（groupId=null）",
+                         "modified":  "2026-12-29T10:00:00.000Z",
+                         "_id":  "2b2b2b2b-3b3b-4b4b-5b5b-6b6b6b6b6b6b",
+                         "body":  {
+                                      "raw":  [
+                                                  "{",
+                                                  "  \"groupId\": null",
+                                                  "}"
+                                              ],
+                                      "form":  [
+
+                                               ],
+                                      "type":  "json"
+                                  }
+                     },
+                     {
+                         "url":  "http://localhost:8080/api/buyer/favorite-groups",
+                         "colId":  "236b837a-b0fa-46c1-b2f4-644fc90118ad",
+                         "containerId":  "",
+                         "method":  "GET",
+                         "headers":  [
+                                         {
+                                             "value":  "Bearer {{buyer6_token}}",
+                                             "name":  "Authorization"
+                                         }
+                                     ],
+                         "sortNum":  190000,
+                         "created":  "2026-12-29T10:00:00.000Z",
+                         "name":  "TC-19 收藏分组概览（含降价计数）",
+                         "modified":  "2026-12-29T10:00:00.000Z",
+                         "_id":  "3c3c3c3c-4c4c-5c5c-6c6c-7c7c7c7c7c7c",
+                         "body":  {
+                                      "raw":  [
+
+                                              ]
+                                  }
+                     },
+                     {
+                         "url":  "http://localhost:8080/api/buyer/stock-notifies",
+                         "colId":  "236b837a-b0fa-46c1-b2f4-644fc90118ad",
+                         "containerId":  "",
+                         "method":  "GET",
+                         "headers":  [
+                                         {
+                                             "value":  "Bearer {{buyer6_token}}",
+                                             "name":  "Authorization"
+                                         }
+                                     ],
+                         "sortNum":  200000,
+                         "created":  "2026-12-29T10:00:00.000Z",
+                         "name":  "TC-20 到货提醒列表（空）",
+                         "modified":  "2026-12-29T10:00:00.000Z",
+                         "_id":  "4d4d4d4d-5d5d-6d6d-7d7d-8d8d8d8d8d8d",
+                         "body":  {
+                                      "raw":  [
+
+                                              ]
+                                  }
+                     },
+                     {
+                         "url":  "http://localhost:8080/api/buyer/stock-notifies",
+                         "colId":  "236b837a-b0fa-46c1-b2f4-644fc90118ad",
+                         "containerId":  "",
+                         "method":  "POST",
+                         "headers":  [
+                                         {
+                                             "value":  "Bearer {{buyer6_token}}",
+                                             "name":  "Authorization"
+                                         },
+                                         {
+                                             "value":  "application/json",
+                                             "name":  "Content-Type"
+                                         }
+                                     ],
+                         "sortNum":  210000,
+                         "created":  "2026-12-29T10:00:00.000Z",
+                         "name":  "TC-21 订阅缺货商品13",
+                         "modified":  "2026-12-29T10:00:00.000Z",
+                         "_id":  "5e5e5e5e-6e6e-7e7e-8e8e-9e9e9e9e9e9e",
+                         "body":  {
+                                      "raw":  [
+                                                  "{",
+                                                  "  \"productId\": 13",
+                                                  "}"
+                                              ],
+                                      "form":  [
+
+                                               ],
+                                      "type":  "json"
+                                  }
+                     },
+                     {
+                         "url":  "http://localhost:8080/api/buyer/stock-notifies/check?productId=13",
+                         "colId":  "236b837a-b0fa-46c1-b2f4-644fc90118ad",
+                         "containerId":  "",
+                         "method":  "GET",
+                         "headers":  [
+                                         {
+                                             "value":  "Bearer {{buyer6_token}}",
+                                             "name":  "Authorization"
+                                         }
+                                     ],
+                         "sortNum":  220000,
+                         "created":  "2026-12-29T10:00:00.000Z",
+                         "name":  "TC-22 查询订阅状态 check",
+                         "modified":  "2026-12-29T10:00:00.000Z",
+                         "_id":  "6f6f6f6f-7f7f-8f8f-9f9f-afafafafafaf",
+                         "body":  {
+                                      "raw":  [
+
+                                              ]
+                                  }
+                     },
+                     {
+                         "url":  "http://localhost:8080/api/buyer/stock-notifies",
+                         "colId":  "236b837a-b0fa-46c1-b2f4-644fc90118ad",
+                         "containerId":  "",
+                         "method":  "POST",
+                         "headers":  [
+                                         {
+                                             "value":  "Bearer {{buyer6_token}}",
+                                             "name":  "Authorization"
+                                         },
+                                         {
+                                             "value":  "application/json",
+                                             "name":  "Content-Type"
+                                         }
+                                     ],
+                         "sortNum":  230000,
+                         "created":  "2026-12-29T10:00:00.000Z",
+                         "name":  "TC-23 重复订阅（幂等）",
+                         "modified":  "2026-12-29T10:00:00.000Z",
+                         "_id":  "70707070-8080-9090-a0a0-b0b0b0b0b0b0",
+                         "body":  {
+                                      "raw":  [
+                                                  "{",
+                                                  "  \"productId\": 13",
+                                                  "}"
+                                              ],
+                                      "form":  [
+
+                                               ],
+                                      "type":  "json"
+                                  }
+                     },
+                     {
+                         "url":  "http://localhost:8080/api/buyer/stock-notifies",
+                         "colId":  "236b837a-b0fa-46c1-b2f4-644fc90118ad",
+                         "containerId":  "",
+                         "method":  "POST",
+                         "headers":  [
+                                         {
+                                             "value":  "Bearer {{buyer6_token}}",
+                                             "name":  "Authorization"
+                                         },
+                                         {
+                                             "value":  "application/json",
+                                             "name":  "Content-Type"
+                                         }
+                                     ],
+                         "sortNum":  240000,
+                         "created":  "2026-12-29T10:00:00.000Z",
+                         "name":  "TC-24 有库存订阅 -\u003e 40001（商品11）",
+                         "modified":  "2026-12-29T10:00:00.000Z",
+                         "_id":  "81818181-9191-a1a1-b1b1-c1c1c1c1c1c1",
+                         "body":  {
+                                      "raw":  [
+                                                  "{",
+                                                  "  \"productId\": 11",
+                                                  "}"
+                                              ],
+                                      "form":  [
+
+                                               ],
+                                      "type":  "json"
+                                  }
+                     },
+                     {
+                         "url":  "http://localhost:8080/api/buyer/stock-notifies?status=0",
+                         "colId":  "236b837a-b0fa-46c1-b2f4-644fc90118ad",
+                         "containerId":  "",
+                         "method":  "GET",
+                         "headers":  [
+                                         {
+                                             "value":  "Bearer {{buyer6_token}}",
+                                             "name":  "Authorization"
+                                         }
+                                     ],
+                         "sortNum":  250000,
+                         "created":  "2026-12-29T10:00:00.000Z",
+                         "name":  "TC-25 到货提醒列表-待到货（status=0）",
+                         "modified":  "2026-12-29T10:00:00.000Z",
+                         "_id":  "92929292-a2a2-b2b2-c2c2-d2d2d2d2d2d2",
+                         "body":  {
+                                      "raw":  [
+
+                                              ]
+                                  }
+                     },
+                     {
+                         "url":  "http://localhost:8080/api/buyer/stock-notifies/13",
+                         "colId":  "236b837a-b0fa-46c1-b2f4-644fc90118ad",
+                         "containerId":  "",
+                         "method":  "DELETE",
+                         "headers":  [
+                                         {
+                                             "value":  "Bearer {{buyer6_token}}",
+                                             "name":  "Authorization"
+                                         }
+                                     ],
+                         "sortNum":  260000,
+                         "created":  "2026-12-29T10:00:00.000Z",
+                         "name":  "TC-26 取消到货提醒",
+                         "modified":  "2026-12-29T10:00:00.000Z",
+                         "_id":  "a3a3a3a3-b3b3-c3c3-d3d3-e3e3e3e3e3e3",
+                         "body":  {
+                                      "raw":  [
+
+                                              ]
+                                  }
+                     },
+                     {
+                         "url":  "http://localhost:8080/api/buyer/stock-notifies/13",
+                         "colId":  "236b837a-b0fa-46c1-b2f4-644fc90118ad",
+                         "containerId":  "",
+                         "method":  "DELETE",
+                         "headers":  [
+                                         {
+                                             "value":  "Bearer {{buyer6_token}}",
+                                             "name":  "Authorization"
+                                         }
+                                     ],
+                         "sortNum":  270000,
+                         "created":  "2026-12-29T10:00:00.000Z",
+                         "name":  "TC-27 取消不存在的订阅 -\u003e 40401",
+                         "modified":  "2026-12-29T10:00:00.000Z",
+                         "_id":  "b4b4b4b4-c4c4-d4d4-e4e4-f4f4f4f4f4f4",
+                         "body":  {
+                                      "raw":  [
+
+                                              ]
+                                  }
+                     },
+                     {
+                         "url":  "http://localhost:8080/api/buyer/favorites/12",
+                         "colId":  "236b837a-b0fa-46c1-b2f4-644fc90118ad",
+                         "containerId":  "",
+                         "method":  "DELETE",
+                         "headers":  [
+                                         {
+                                             "value":  "Bearer {{buyer6_token}}",
+                                             "name":  "Authorization"
+                                         }
+                                     ],
+                         "sortNum":  280000,
+                         "created":  "2026-12-29T10:00:00.000Z",
+                         "name":  "TC-28 取消收藏商品12",
+                         "modified":  "2026-12-29T10:00:00.000Z",
+                         "_id":  "c5c5c5c5-d5d5-e5e5-f5f5-050505050505",
+                         "body":  {
+                                      "raw":  [
+
+                                              ]
+                                  }
+                     }
+                 ],
+    "ref":  "S2mxgpMggA87cgsPieWC5AiR6noR48xTjmbM-gqRqMfwWccToxeEv25SHjzMiKjC5w5YIwBTFgUIT46K-Lzgrg"
+}
