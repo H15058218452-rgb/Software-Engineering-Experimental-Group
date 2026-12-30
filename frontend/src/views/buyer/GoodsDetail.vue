@@ -177,7 +177,7 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { resolveProductImage, handleProductImageError, handleProductImageLoad } from '@/utils/productImage'
+import { resolveProductImage, handleProductImageError, handleProductImageLoad, rememberProductMeta } from '@/utils/productImage'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   getProductDetail,
@@ -322,6 +322,8 @@ async function loadDetail() {
     // 请求详情
     const res = await getProductDetail(productId)
     product.value = res
+    // 记住商品品类，供收藏/购物车等不返回 categoryId 的接口兜底用
+    rememberProductMeta(res)
     // 兼容后端可能的图片字段
     if (!product.value.images && product.value.imageUrl) {
       product.value.images = [product.value.imageUrl]

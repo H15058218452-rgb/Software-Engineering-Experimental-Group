@@ -90,7 +90,7 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { resolveProductImage, handleProductImageError, handleProductImageLoad } from '@/utils/productImage'
+import { resolveProductImage, handleProductImageError, handleProductImageLoad, rememberProductMeta } from '@/utils/productImage'
 import { ElMessage } from 'element-plus'
 import { Search } from '@element-plus/icons-vue'
 import { getProductList, getCategories } from '@/api/buyer'
@@ -144,6 +144,8 @@ async function loadProducts() {
     const res = await getProductList(params)
     productList.value = res.list || []
     total.value = res.total || 0
+    // 记住商品品类，供收藏/购物车等不返回 categoryId 的接口兜底用
+    rememberProductMeta(productList.value)
   } catch (e) {
     ElMessage.error(e.message || '加载商品列表失败')
   } finally {

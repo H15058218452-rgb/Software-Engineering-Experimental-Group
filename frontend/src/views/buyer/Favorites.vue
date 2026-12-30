@@ -81,10 +81,10 @@
               <!-- 收藏接口未强制返回图片，有则展示、无则占位，避免裂图 -->
               <img
                 v-if="coverOf(item)"
-                :src="getImageUrl(coverOf(item), item.categoryId, item.name)"
+                :src="getImageUrl(coverOf(item), categoryOf(item), item.name)"
                 alt="商品图片"
-                @load="handleImageLoad($event, item.categoryId, item.name)"
-                @error="handleImageError($event, item.categoryId, item.name)"
+                @load="handleImageLoad($event, categoryOf(item), item.name)"
+                @error="handleImageError($event, categoryOf(item), item.name)"
               />
               <span v-else class="fav-image-ph">{{ (item.name || '商').slice(0, 1) }}</span>
               <!-- 已下架：置灰并标注 -->
@@ -176,10 +176,11 @@
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { resolveProductImage, handleProductImageError, handleProductImageLoad } from '@/utils/productImage'
+import { resolveProductImage, handleProductImageError, handleProductImageLoad, categoryOfItem, fillMissingCategory } from '@/utils/productImage'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   getFavoriteList,
+  getProductDetail,
   removeFavorite,
   getFavoriteGroups,
   createFavoriteGroup,
@@ -223,6 +224,11 @@ function coverOf(item) {
   return item?.image || item?.mainImage || item?.imageUrl || item?.cover || ''
 }
 
+// 收藏接口不返回 categoryId：先取接口自带/本地缓存，缺失的由 fillMissingCategory 现查补全
+function categoryOf(item) {
+  return categoryOfItem(item)
+}
+
 function getImageUrl(url, categoryId, name) {
   return resolveProductImage(url, categoryId, name)
 }
@@ -264,6 +270,8 @@ async function loadFavorites() {
   const res = await getFavoriteList(params)
   favList.value = res?.list || []
   total.value = res?.total || 0
+  // 补全缺失的品类，让兜底图能匹配到对应品类的真实照片
+  fillMissingCategory(favList.value, getProductDetail)
 }
 
 // 同时刷新分组概览与收藏列表（删除 / 移动 / 收藏变化后用）
