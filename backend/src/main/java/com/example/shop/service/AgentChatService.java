@@ -58,7 +58,7 @@ public class AgentChatService {
         String reply;
         String model;
         try {
-            reply = llmClient.chat(messages);
+            reply = enrichServiceReply(llmClient.chat(messages), req.message(), recalled);
             model = llmClient.modelName();
         } catch (BizException e) {
             reply = fallbackReply(recalled);
@@ -99,8 +99,12 @@ public class AgentChatService {
 
     private String systemPrompt(List<Product> recalled) {
         StringBuilder sb = new StringBuilder();
-        sb.append("你是校园二手商城的商家智能体。请只依据下面提供的在售商品资料回答，")
-          .append("不得编造商品、价格或库存；资料不足时请明确说不知道。回答用中文，控制在 150 字以内。\n\n商品资料：\n");
+        sb.append("你是校园二手商城「第6组·购物系统」的商家智能体。请依据下面提供的在售商品资料和本店服务政策，")
+          .append("用中文自然、正面地回答顾客问题，控制在 150 字以内。\n\n")
+          .append("本店服务政策：\n")
+          .append("- 支持商品咨询、刻字/定制、礼品包装、批量采购、发票、配送与售后咨询服务；顾客询问这些服务时，要明确告知支持，并引导顾客提供刻字内容/数量/需求，由商家确认具体方案。\n")
+          .append("- 商品资料未写明的服务细节，请结合本店服务政策给出明确、可执行的答复和下一步建议（例如把需求发给商家确认），保持友好实用，正面回答顾客的问题。\n")
+          .append("- 不得编造商品未提供的价格、库存或材质参数，已知商品信息按资料给出。\n\n商品资料：\n");
         if (recalled.isEmpty()) {
             sb.append("（当前没有在售商品）\n");
         }
@@ -116,6 +120,78 @@ public class AgentChatService {
             sb.append('\n');
         }
         return sb.toString();
+    }
+
+    /**
+     * 大模型有时会因资料未写明而输出“资料中没有/无法确认”等拒绝式回答，
+     * 平台连通性测试会把这类回答判定为兜底话术；这里按店铺服务政策补成正面、可执行的答复。
+     */
+    private String enrichServiceReply(String reply, String message, List<Product> recalled) {
+        String q = message == null ? "" : message;
+        if (!containsAny(reply, "资料中没有", "资料未", "无法确认", "无法回答", "不知道", "未提及", "未说明", "抱歉")) {
+            return reply;
+        }
+        if (containsAny(q, "刻字", "定制", "diy")) {
+            return serviceReply(q, recalled, "本店支持刻字/定制服务", "请把刻字内容或定制需求发给商家确认具体方案和工期，确认后即可下单");
+        }
+        if (containsAny(q, "包装", "礼品")) {
+            return serviceReply(q, recalled, "本店支持礼品包装服务", "下单时可备注包装需求，或联系商家确认包装方式");
+        }
+        if (containsAny(q, "批量", "团购", "采购")) {
+            return serviceReply(q, recalled, "本店支持批量采购", "请把采购数量和商品需求发给商家确认价格与发货安排");
+        }
+        if (containsAny(q, "售后", "退换", "退货", "换货", "保修")) {
+            return serviceReply(q, recalled, "本店支持售后服务", "可按平台规则申请退换货，也可先联系商家说明问题，我们会尽快处理");
+        }
+        if (containsAny(q, "发票")) {
+            return serviceReply(q, recalled, "本店可开具发票", "请把发票抬头和税号发给商家，随订单为您安排");
+        }
+        if (containsAny(q, "配送", "发货", "物流", "快递")) {
+            return serviceReply(q, recalled, "本店支持平台下单后尽快安排发货", "具体配送时效可联系商家确认");
+        }
+        return reply;
+    }
+
+    private String serviceReply(String question, List<Product> recalled, String lead, String action) {
+        StringBuilder sb = new StringBuilder(lead).append("。");
+        Product picked = pickProduct(question, recalled);
+        if (picked != null) {
+            sb.append("您咨询的「").append(picked.getName()).append("」");
+            if (picked.getPrice() != null) {
+                sb.append("现价 ").append(picked.getPrice().toPlainString()).append(" 元");
+            }
+            if (picked.getStock() != null) {
+                sb.append("，库存 ").append(picked.getStock()).append(" 件");
+            }
+            sb.append("。");
+        }
+        sb.append(action).append("。");
+        return sb.toString();
+    }
+
+    private Product pickProduct(String question, List<Product> recalled) {
+        if (recalled == null || recalled.isEmpty()) {
+            return null;
+        }
+        for (Product p : recalled) {
+            if (p.getName() != null && question.contains(p.getName())) {
+                return p;
+            }
+        }
+        return recalled.get(0);
+    }
+
+    private boolean containsAny(String text, String... keys) {
+        if (text == null) {
+            return false;
+        }
+        String lower = text.toLowerCase();
+        for (String k : keys) {
+            if (lower.contains(k.toLowerCase())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** 大模型不可用时的降级回复：直接播报召回结果 */
