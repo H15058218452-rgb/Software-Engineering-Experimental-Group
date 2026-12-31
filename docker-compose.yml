@@ -24,8 +24,9 @@
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/shop?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
       SPRING_DATASOURCE_USERNAME: root
       SPRING_DATASOURCE_PASSWORD: "123456"
-      ACP_PUBLIC_BASE_URL: https://3d679356.r35.cpolar.top
-      ACP_WEB_BASE_URL: https://3d679356.r35.cpolar.top
+      ACP_PUBLIC_BASE_URL: https://campusreuse.online
+      ACP_WEB_BASE_URL: https://campusreuse.online
+      ACP_API_KEY: sk-acp-group6-demo
     depends_on:
       mysql:
         condition: service_healthy
