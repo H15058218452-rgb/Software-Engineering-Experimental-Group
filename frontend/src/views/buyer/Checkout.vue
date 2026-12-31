@@ -81,10 +81,10 @@
               <span class="thumb">
                 <img
                   v-if="item.image"
-                  :src="getImageUrl(item.image, item.categoryId, item.name)"
+                  :src="getImageUrl(item.image, categoryOf(item), item.name)"
                   alt="商品图片"
-                  @load="handleImageLoad($event, item.categoryId, item.name)"
-                  @error="handleImageError($event, item.categoryId, item.name)"
+                  @load="handleImageLoad($event, categoryOf(item), item.name)"
+                  @error="handleImageError($event, categoryOf(item), item.name)"
                 />
                 <span v-else class="thumb-ph">{{ (item.name || '商').slice(0, 1) }}</span>
               </span>
@@ -174,10 +174,10 @@
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { resolveProductImage, handleProductImageError, handleProductImageLoad } from '@/utils/productImage'
+import { resolveProductImage, handleProductImageError, handleProductImageLoad, categoryOfItem, fillMissingCategory } from '@/utils/productImage'
 import { ElMessage } from 'element-plus'
 import { Select } from '@element-plus/icons-vue'
-import { getCartList, getAddressList, createAddress, checkoutCart } from '@/api/buyer'
+import { getCartList, getAddressList, createAddress, checkoutCart, getProductDetail } from '@/api/buyer'
 import { formatMoney, formatSpec } from '@/utils/format'
 import { readCheckoutSelection, clearCheckoutSelection } from '@/utils/cartSession'
 import BuyerHeader from '@/components/BuyerHeader.vue'
@@ -232,6 +232,11 @@ const canAddAddress = computed(() => addressList.value.length < MAX_ADDRESS)
 // 无地址时不允许提交订单（C.2-02）
 const canSubmit = computed(() => !!selectedAddressId.value && items.value.length > 0)
 
+// 结算项来自购物车接口，不含 categoryId：先取接口自带/本地缓存，缺失的现查补全
+function categoryOf(item) {
+  return categoryOfItem(item)
+}
+
 function getImageUrl(url, categoryId, name) {
   return resolveProductImage(url, categoryId, name)
 }
@@ -261,6 +266,8 @@ async function loadData() {
     // 只结算勾选项；可用性由后端 available 判定，已下架的行勾选会被后端拒绝
     const chosen = cartItems.filter(i => !!i.selected && i.available !== false)
     items.value = chosen
+    // 补全缺失的品类，让兜底图能匹配到对应品类的真实照片
+    fillMissingCategory(items.value, getProductDetail)
 
     if (!chosen.length) {
       ElMessage.warning('购物车没有可结算的勾选商品，请先勾选后再结算')

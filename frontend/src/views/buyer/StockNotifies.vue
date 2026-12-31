@@ -50,10 +50,10 @@
             <div class="item-image" @click="goDetail(item)">
               <img
                 v-if="item.imageUrl"
-                :src="getImageUrl(item.imageUrl, item.categoryId, item.productName)"
+                :src="getImageUrl(item.imageUrl, categoryOf(item), item.productName)"
                 alt="商品图片"
-                @load="handleImageLoad($event, item.categoryId, item.productName)"
-                @error="handleImageError($event, item.categoryId, item.productName)"
+                @load="handleImageLoad($event, categoryOf(item), item.productName)"
+                @error="handleImageError($event, categoryOf(item), item.productName)"
               />
               <span v-else class="item-image-ph">{{ (item.productName || '商').slice(0, 1) }}</span>
             </div>
@@ -136,9 +136,9 @@
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { resolveProductImage, handleProductImageError, handleProductImageLoad } from '@/utils/productImage'
+import { resolveProductImage, handleProductImageError, handleProductImageLoad, categoryOfItem, fillMissingCategory } from '@/utils/productImage'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { getStockNotifies, cancelStockNotify } from '@/api/buyer'
+import { getStockNotifies, cancelStockNotify, getProductDetail } from '@/api/buyer'
 import { formatTime } from '@/utils/format'
 import BuyerHeader from '@/components/BuyerHeader.vue'
 
@@ -177,6 +177,11 @@ function isDeleted(item) {
   return item.price === null || item.price === undefined
 }
 
+// 到货提醒接口不返回 categoryId：先取接口自带/本地缓存，缺失的由 fillMissingCategory 现查补全
+function categoryOf(item) {
+  return categoryOfItem(item)
+}
+
 function getImageUrl(url, categoryId, name) {
   return resolveProductImage(url, categoryId, name)
 }
@@ -202,6 +207,8 @@ async function loadList() {
     const res = await getStockNotifies(params)
     list.value = res?.list || []
     total.value = res?.total || 0
+    // 补全缺失的品类，让兜底图能匹配到对应品类的真实照片
+    fillMissingCategory(list.value, getProductDetail)
   } catch (e) {
     ElMessage.error(e.message || '获取到货提醒失败')
     list.value = []

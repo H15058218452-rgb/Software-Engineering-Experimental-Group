@@ -31,6 +31,99 @@ export function getFallbackImage(categoryId, name) {
   return CATEGORY_FILES[String(categoryId)] ? PREFIX + CATEGORY_FILES[String(categoryId)] : DEFAULT
 }
 
+// ============ 商品品类缓存 ============
+// 首页/详情接口会返回 categoryId，但收藏、购物车、结算、到货提醒接口不带这个字段，
+// 导致这些页面只能落到通用占位图。这里把逛过的商品 productId → categoryId 记在本地，
+// 缺失时再按需查一次商品详情补全并回写。
+
+const META_KEY = 'shop_product_meta_v1'
+const META_MAX = 400
+
+function readMeta() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(META_KEY) || '{}')
+    return raw && typeof raw === 'object' ? raw : {}
+  } catch (e) {
+    return {}
+  }
+}
+
+function writeMeta(map) {
+  try {
+    localStorage.setItem(META_KEY, JSON.stringify(map))
+  } catch (e) {
+    /* 隐私模式或配额满时忽略，下次仍可现查 */
+  }
+}
+
+/** 记住商品列表/详情里的品类信息（列表或单个对象都支持） */
+export function rememberProductMeta(items) {
+  const list = Array.isArray(items) ? items : (items ? [items] : [])
+  const meta = readMeta()
+  let changed = false
+  for (const it of list) {
+    if (!it) continue
+    const id = it.productId ?? it.id
+    const cid = it.categoryId ?? it.category?.id
+    if (id == null || cid == null || cid === '') continue
+    meta[String(id)] = { categoryId: cid, name: it.name ?? it.productName ?? '' }
+    changed = true
+  }
+  if (!changed) return
+  const keys = Object.keys(meta)
+  if (keys.length > META_MAX) {
+    for (const k of keys.slice(0, keys.length - META_MAX)) delete meta[k]
+  }
+  writeMeta(meta)
+}
+
+/** 同步读取缓存里的 categoryId（列表首屏渲染用） */
+export function getCachedCategoryId(productId) {
+  if (productId == null) return undefined
+  const item = readMeta()[String(productId)]
+  return item ? item.categoryId : undefined
+}
+
+/** 列表项品类：优先接口自带，其次查本地缓存 */
+export function categoryOfItem(item) {
+  return item?.categoryId ?? getCachedCategoryId(item?.productId)
+}
+
+/**
+ * 给缺少 categoryId 的列表项补全品类：
+ * 先查本地缓存，缓存没有的调用 fetchDetail(productId) 现查，拿到后写回 item.categoryId 并缓存。
+ * 失败（商品已删除、网络抖动）静默忽略，图片保持通用占位。
+ */
+export async function fillMissingCategory(items, fetchDetail) {
+  if (!Array.isArray(items) || items.length === 0) return
+  const meta = readMeta()
+  const pending = new Map()
+  for (const it of items) {
+    if (!it || it.productId == null) continue
+    if (it.categoryId != null && it.categoryId !== '') continue
+    const cached = meta[String(it.productId)]
+    if (cached && cached.categoryId != null) {
+      it.categoryId = cached.categoryId
+      continue
+    }
+    pending.set(String(it.productId), it)
+  }
+  if (pending.size === 0 || typeof fetchDetail !== 'function') return
+  // 单页最多现查 10 个商品，避免列表很长时刷出大量请求
+  await Promise.all([...pending.values()].slice(0, 10).map(async (it) => {
+    try {
+      const detail = await fetchDetail(it.productId)
+      if (detail && detail.categoryId != null && detail.categoryId !== '') {
+        it.categoryId = detail.categoryId
+        if (!it.name && detail.name) it.name = detail.name
+        rememberProductMeta({ id: it.productId, categoryId: detail.categoryId, name: detail.name || it.name })
+      }
+    } catch (e) {
+      /* 商品已下架/删除时忽略 */
+    }
+  }))
+}
+
 /** 拼接真实图片地址；无图片时返回分类兜底照片 */
 export function resolveProductImage(url, categoryId, name) {
   const fallback = getFallbackImage(categoryId, name)
