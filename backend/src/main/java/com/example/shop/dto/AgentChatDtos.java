@@ -1,6 +1,6 @@
-﻿package com.example.shop.dto;
+package com.example.shop.dto;
 
-import jakarta.validation.constraints.NotBlank;
+import com.fasterxml.jackson.annotation.JsonAlias;
 
 import java.util.List;
 
@@ -9,8 +9,13 @@ import java.util.List;
  */
 public interface AgentChatDtos {
 
-    /** sessionId 不传时由服务端生成，多轮对话沿用同一个即可 */
-    record ChatRequest(String sessionId, @NotBlank(message = "提问内容不能为空") String message) {
+    /**
+     * sessionId 不传时由服务端生成，多轮对话沿用同一个即可。
+     * 兼容平台协议字段：session_id / question（以及常见 query / prompt / content 别名）。
+     */
+    record ChatRequest(
+            @JsonAlias("session_id") String sessionId,
+            @JsonAlias({"question", "query", "prompt", "content"}) String message) {
     }
 
     /** 召回的商品摘要，金额单位分 */
