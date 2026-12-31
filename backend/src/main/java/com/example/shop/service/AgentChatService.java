@@ -1,4 +1,4 @@
-package com.example.shop.service;
+﻿package com.example.shop.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -72,7 +72,7 @@ public class AgentChatService {
                 history.removeFirst();
             }
         }
-        return new AgentChatDtos.ChatResponse(sessionId, reply, toRefs(recalled), model);
+        return new AgentChatDtos.ChatResponse(sessionId, reply, reply, toRefs(recalled), model);
     }
 
     /** 轻量 RAG：按商品名/描述模糊匹配，匹配不到时回退到最近上架的 5 件商品 */

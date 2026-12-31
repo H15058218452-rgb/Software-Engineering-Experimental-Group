@@ -1,4 +1,4 @@
-package com.example.shop.dto;
+﻿package com.example.shop.dto;
 
 import jakarta.validation.constraints.NotBlank;
 
@@ -18,6 +18,6 @@ public interface AgentChatDtos {
     }
 
     /** model 用于说明本次回答来自 ollama 还是 fallback（大模型不可用时的降级） */
-    record ChatResponse(String sessionId, String reply, List<ProductRef> products, String model) {
+    record ChatResponse(String sessionId, String reply, String answer, List<ProductRef> products, String model) {
     }
 }
