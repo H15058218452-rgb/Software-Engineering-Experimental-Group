@@ -44,20 +44,30 @@
               未分组 <span class="cnt">{{ overview.ungroupedCount }}</span>
             </button>
 
-            <div
+            <!-- 自定义分组：整颗胶囊可点击切换，长按（或右键）弹出「改名 / 删除」 -->
+            <button
               v-for="g in groups"
               :key="g.groupId"
-              class="group-chip"
-              :class="{ active: activeGroup === g.groupId }"
+              type="button"
+              class="group-tab custom-tab"
+              :class="{ active: activeGroup === g.groupId, pressing: pressingGroupId === g.groupId }"
+              :title="'点击查看该分组，长按（或右键）可改名 / 删除'"
+              @click="onGroupClick(g)"
+              @pointerdown="onGroupPressStart($event, g)"
+              @pointermove="onGroupPressMove"
+              @pointerup="onGroupPressEnd"
+              @pointerleave="onGroupPressCancel"
+              @pointercancel="onGroupPressCancel"
+              @contextmenu.prevent="onGroupContextMenu($event, g)"
             >
-              <button type="button" class="group-tab chip-tab" @click="switchGroup(g.groupId)">
-                {{ g.name }} <span class="cnt">{{ g.favoriteCount }}</span>
-              </button>
-              <button type="button" class="chip-op" @click.stop="openRenameDialog(g)">改名</button>
-              <button type="button" class="chip-op danger" @click.stop="handleDeleteGroup(g)">删除</button>
-            </div>
+              <span class="group-tab-name">{{ g.name }}</span>
+              <span class="cnt">{{ g.favoriteCount }}</span>
+            </button>
           </div>
-          <el-button size="small" class="new-group-btn" @click="openCreateDialog">+ 新建分组</el-button>
+          <div class="group-actions">
+            <span v-if="groups.length" class="group-hint">长按分组可改名 / 删除</span>
+            <el-button size="small" class="new-group-btn" @click="openCreateDialog">+ 新建分组</el-button>
+          </div>
         </div>
       </div>
 
@@ -170,11 +180,24 @@
         <el-button type="danger" :loading="groupDialog.submitting" @click="submitGroupDialog">确定</el-button>
       </template>
     </el-dialog>
+
+    <!-- 分组长按（或右键）操作菜单：改名 / 删除 -->
+    <div
+      v-if="groupMenu.visible"
+      ref="groupMenuRef"
+      class="group-menu"
+      :style="{ left: groupMenu.x + 'px', top: groupMenu.y + 'px' }"
+      @pointerdown.stop
+      @contextmenu.prevent
+    >
+      <button type="button" class="group-menu-item" @click="onMenuRename">改名</button>
+      <button type="button" class="group-menu-item danger" @click="onMenuDelete">删除</button>
+    </div>
   </div>
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import { resolveProductImage, handleProductImageError, handleProductImageLoad, categoryOfItem, fillMissingCategory } from '@/utils/productImage'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -328,6 +351,125 @@ async function handleMoveGroup(item, val) {
   }
 }
 
+// ================= 分组长按 / 右键操作菜单（改名 / 删除） =================
+// 需求：分组胶囊不再平铺「改名 / 删除」小字（会挤压换行、最后一个显示不全），
+// 改为长按（触屏/鼠标按住约 500ms）或右键该分组，就近弹出改名 / 删除菜单。
+const LONG_PRESS_MS = 500
+const groupMenuRef = ref(null)
+const groupMenu = reactive({ visible: false, x: 0, y: 0, group: null })
+const pressingGroupId = ref(null)
+let pressTimer = null
+let pressStart = { x: 0, y: 0 }
+let pressTarget = null
+let longPressFired = false // 长按已触发：忽略随后的 click，避免顺带切分组
+
+function clearGroupPress() {
+  if (pressTimer) {
+    clearTimeout(pressTimer)
+    pressTimer = null
+  }
+  pressingGroupId.value = null
+  pressTarget = null
+}
+
+// 长按计时器到点后调用：按按钮位置定位菜单，靠近视口右/下边缘时翻转到内侧
+function openGroupMenu(target, g) {
+  const btn = target && target.closest ? target.closest('.group-tab') : null
+  const rect = btn ? btn.getBoundingClientRect() : null
+  const menuW = 112
+  const menuH = 84
+  let x = rect ? rect.left : 8
+  let y = rect ? rect.bottom + 6 : 8
+  x = Math.min(Math.max(8, x), window.innerWidth - menuW - 8)
+  if (y + menuH > window.innerHeight - 8) {
+    y = Math.max(8, (rect ? rect.top - menuH - 6 : 8))
+  }
+  groupMenu.group = g
+  groupMenu.x = x
+  groupMenu.y = y
+  groupMenu.visible = true
+  // 用 document 的 pointerdown 关闭（而不是 click）：长按抬起后的 click 不会误关菜单
+  document.addEventListener('pointerdown', onDocPointerDown, true)
+}
+
+function closeGroupMenu() {
+  groupMenu.visible = false
+  groupMenu.group = null
+  document.removeEventListener('pointerdown', onDocPointerDown, true)
+}
+
+function onDocPointerDown(e) {
+  const el = groupMenuRef.value
+  if (el && el.contains(e.target)) return
+  closeGroupMenu()
+}
+
+function onGroupPressStart(e, g) {
+  // 只响应鼠标左键 / 触摸 / 触控笔
+  if (e.pointerType === 'mouse' && e.button !== 0) return
+  clearGroupPress()
+  longPressFired = false
+  pressingGroupId.value = g.groupId
+  pressStart = { x: e.clientX, y: e.clientY }
+  pressTarget = e.target
+  pressTimer = setTimeout(() => {
+    pressTimer = null
+    longPressFired = true
+    pressingGroupId.value = null
+    openGroupMenu(pressTarget, g)
+  }, LONG_PRESS_MS)
+}
+
+function onGroupPressMove(e) {
+  // 按住后手指/鼠标移动超过 10px 视为滚动或拖拽，取消长按
+  if (!pressTimer) return
+  const dx = e.clientX - pressStart.x
+  const dy = e.clientY - pressStart.y
+  if (Math.hypot(dx, dy) > 10) onGroupPressCancel()
+}
+
+function onGroupPressEnd() {
+  const fired = longPressFired
+  clearGroupPress()
+  // click 在 pointerup 后同步派发，这里用宏任务延后复位标记
+  if (fired) setTimeout(() => { longPressFired = false }, 0)
+}
+
+function onGroupPressCancel() {
+  const fired = longPressFired
+  clearGroupPress()
+  if (fired) setTimeout(() => { longPressFired = false }, 0)
+}
+
+// 右键（桌面端快捷方式）：直接弹菜单，不走长按计时
+function onGroupContextMenu(e, g) {
+  clearGroupPress()
+  openGroupMenu(e.target, g)
+}
+
+// 点击分组：长按 / 右键触发过菜单的这一次不切换分组
+function onGroupClick(g) {
+  if (longPressFired) return
+  switchGroup(g.groupId)
+}
+
+function onMenuRename() {
+  const g = groupMenu.group
+  closeGroupMenu()
+  if (g) openRenameDialog(g)
+}
+
+function onMenuDelete() {
+  const g = groupMenu.group
+  closeGroupMenu()
+  if (g) handleDeleteGroup(g)
+}
+
+onBeforeUnmount(() => {
+  clearGroupPress()
+  closeGroupMenu()
+})
+
 // ================= 分组弹窗 =================
 const groupDialog = reactive({
   visible: false,
@@ -476,7 +618,7 @@ onMounted(() => {
   display: flex; align-items: flex-start; justify-content: space-between; gap: 16px;
   margin-top: 18px; padding: 16px 0; border-top: 1px solid #f0f0f0;
 }
-.group-tabs { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.group-tabs { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; flex: 1; min-width: 0; }
 .group-tab {
   height: 32px; padding: 0 14px; font-size: 13px; color: #333;
   background: #fff; border: 1px solid #ddd; border-radius: 16px;
@@ -487,17 +629,38 @@ onMounted(() => {
 .group-tab .cnt { color: #999; font-size: 12px; margin-left: 2px; }
 .group-tab.active .cnt { color: #e60012; }
 
-.group-chip { display: inline-flex; align-items: center; background: #fff; border-radius: 16px; }
-.group-chip .chip-tab { border-top-right-radius: 0; border-bottom-right-radius: 0; border-right: none; }
-.group-chip.active .chip-tab { background: #fff5f5; }
-.chip-op {
-  height: 32px; padding: 0 5px; font-size: 12px; color: #999;
-  background: none; border: none; cursor: pointer; line-height: 32px;
+/* 自定义分组：纯胶囊按钮（不再内嵌改名/删除小字），长按/右键弹操作菜单 */
+.group-tab.custom-tab {
+  display: inline-flex; align-items: center; gap: 2px; flex: none;
+  max-width: 180px;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  touch-action: manipulation;
 }
-.chip-op:hover { color: #e60012; }
-.chip-op.danger { padding-right: 12px; }
-.chip-op.danger:hover { color: #e60012; }
+.group-tab.custom-tab .group-tab-name {
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.group-tab.custom-tab .cnt { flex: none; }
+/* 按住期间轻微回缩，提示正在触发长按（不影响短按点击切换） */
+.group-tab.custom-tab.pressing { transform: scale(0.96); border-color: #e60012; }
+
+.group-actions { display: flex; align-items: center; gap: 12px; flex: none; }
+.group-hint { font-size: 12px; color: #bbb; white-space: nowrap; }
 .new-group-btn { flex: none; }
+
+/* 长按 / 右键操作菜单 */
+.group-menu {
+  position: fixed; z-index: 3000; min-width: 112px; padding: 4px 0;
+  background: #fff; border: 1px solid #f0f0f0; border-radius: 8px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
+  user-select: none; -webkit-user-select: none;
+}
+.group-menu-item {
+  display: block; width: 100%; padding: 9px 16px; border: none; background: none;
+  text-align: left; font-size: 13px; color: #333; cursor: pointer;
+}
+.group-menu-item:hover { background: #f5f5f5; color: #e60012; }
+.group-menu-item.danger { color: #e60012; }
+.group-menu-item.danger:hover { background: #fff5f5; }
 
 .state { text-align: center; padding: 80px 0; color: #999; background: #fff; }
 .empty { display: flex; flex-direction: column; align-items: center; gap: 20px; }
@@ -568,5 +731,5 @@ onMounted(() => {
 
 /* 响应式调整（与商品列表一致） */
 @media (max-width: 1024px) { .fav-grid { grid-template-columns: repeat(3, 1fr); } }
-@media (max-width: 768px) { .fav-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 768px) { .fav-grid { grid-template-columns: repeat(2, 1fr); } .group-hint { display: none; } }
 </style>

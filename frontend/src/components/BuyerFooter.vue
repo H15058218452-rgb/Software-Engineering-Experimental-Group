@@ -23,6 +23,9 @@
 
 <style scoped>
 .footer {
+  /* 固定撑满整行：登录/注册页父容器是 align-items:center 的纵向 flex，不加 width 会被收缩成中间一块黑条 */
+  width: 100%;
+  box-sizing: border-box;
   background: #1a1a1a;
   color: #666;
   text-align: center;
